@@ -1,4 +1,3 @@
-import { EmptyState } from "@/components/ui/empty-state"
 import * as React from "react"
 import {
   ReactFlow,
@@ -14,9 +13,19 @@ import {
 } from "@xyflow/react"
 import "@xyflow/react/dist/style.css"
 
+import { EmptyState } from "@/components/ui/empty-state"
 import { useDiagram } from "@/hooks/useDiagram"
-import type { DiagramNode, DiagramEdge, C4ViewLevel } from "@/types/diagram"
+import type { C4ViewLevel, DiagramEdge, DiagramNode } from "@/types/diagram"
+import {
+  computeDiagramLayout,
+  formatEdgeDisplayLabel,
+  LEAF_WIDTH,
+  LEAF_HEIGHT,
+  type DiagramLayoutResult,
+} from "@/lib/elk-layout"
 import { C4Node } from "@/components/diagram/C4Node"
+import { C4SystemFrameNode } from "@/components/diagram/C4SystemFrameNode"
+import { C4ElkEdge } from "@/components/diagram/C4ElkEdge"
 import { ServiceDetailsSheet } from "@/components/diagram/ServiceDetailsSheet"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
@@ -35,249 +44,213 @@ import {
 
 const nodeTypes = {
   c4Node: C4Node,
+  c4SystemFrame: C4SystemFrameNode,
 }
 
-// MiniMap node color mapper (static to prevent re-allocation on pan/zoom)
+const edgeTypes = {
+  c4ElkEdge: C4ElkEdge,
+}
+
 const miniMapNodeColor = (node: Node) => {
-  if (node.data?.driftStatus === "drift_detected") return DesignTokens.c4.minimapColors.drift
-  if (node.data?.driftStatus === "in_sync") return DesignTokens.c4.minimapColors.sync
-  if (node.data?.type === "database") return DesignTokens.c4.minimapColors.database
-  if (node.data?.type === "queue") return DesignTokens.c4.minimapColors.queue
+  if (node.type === "c4SystemFrame") return "rgba(99, 102, 241, 0.18)"
+  if (node.data?.status === "drift_detected" || Number(node.data?.driftCount ?? 0) > 0) {
+    return DesignTokens.c4.minimapColors.drift
+  }
+  if (node.data?.needsReview) return DesignTokens.c4.minimapColors.review
+  if (node.data?.nodeType === "database") return DesignTokens.c4.minimapColors.database
+  if (node.data?.nodeType === "queue") return DesignTokens.c4.minimapColors.queue
+  if (node.data?.nodeType === "system") return DesignTokens.c4.minimapColors.system
+  if (node.data?.status === "in_sync") return DesignTokens.c4.minimapColors.sync
   return DesignTokens.c4.minimapColors.service
 }
 
-// Preset layout coordinates for C4 Containers view with generous spacing for labels
-const CONTAINER_POSITIONS: Record<string, { x: number; y: number }> = {
-  "auth-service": { x: 540, y: 80 },
-  "auth-db": { x: 1080, y: 80 },
-  "order-service": { x: 60, y: 380 },
-  "billing-service": { x: 540, y: 380 },
-  "topic-order-paid": { x: 1080, y: 380 },
-  "inventory-service": { x: 60, y: 700 },
-  "delivery-service": { x: 540, y: 700 },
-  "notification-service": { x: 1080, y: 700 },
-}
-
-// Deterministic port routing to prevent edge collisions and label overlaps
-const CONTAINER_EDGE_ROUTES: Record<
-  string,
-  { sourceHandle?: string; targetHandle?: string; offset?: number }
-> = {
-  // Order -> Billing: straight horizontal in row 2
-  "order-service->billing-service": { sourceHandle: "right", targetHandle: "left" },
-  // Billing -> Order (defect 1 loop): curves cleanly above both nodes
-  "billing-service->order-service": { sourceHandle: "top-source", targetHandle: "top", offset: 35 },
-
-  // Order -> Inventory: straight vertical drop in column 1
-  "order-service->inventory-service": { sourceHandle: "bottom", targetHandle: "top" },
-  // Order -> Delivery: leaves Order right, bypasses column 1 completely
-  "order-service->delivery-service": { sourceHandle: "right", targetHandle: "left" },
-
-  // Order -> Auth: leaves Order top, enters Auth left
-  "order-service->auth-service": { sourceHandle: "top-source", targetHandle: "left" },
-
-  // Auth -> auth-db: straight horizontal in row 1
-  "auth-service->auth-db": { sourceHandle: "right", targetHandle: "left" },
-  // Billing -> auth-db (defect 3): leaves Billing top, enters auth-db bottom
-  "billing-service->auth-db": { sourceHandle: "top-source", targetHandle: "bottom-target" },
-  // Order -> auth-db (defect 3): loops over top corridor, enters auth-db top
-  "order-service->auth-db": { sourceHandle: "top-source", targetHandle: "top", offset: 50 },
-
-  // Kafka & Notification: row 2 right and column 3 down
-  "billing-service->topic-order-paid": { sourceHandle: "right", targetHandle: "left" },
-  "topic-order-paid->notification-service": { sourceHandle: "bottom", targetHandle: "top" },
-}
-
-// Clean and readable string labels for SVG <text> rendering in React Flow
-function formatEdgeLabel(label?: string): string | undefined {
-  if (!label) return undefined
-
-  return label
-    .replace("/api/v1/", "/")
-    .replace(" (ДЕФЕКТ 1: ЦИКЛ)", " [ДЕФЕКТ 1: ЦИКЛ]")
-    .replace(" (ДЕФЕКТ 3: SHARED DB)", " [ДЕФЕКТ 3: SHARED DB]")
-}
-
-// Mock System Context View nodes and edges
-const CONTEXT_NODES: DiagramNode[] = [
-  { id: "customer", title: "Покупатель (Web / Mobile)", type: "service" },
-  { id: "archon-platform", title: "Archon E-Commerce Platform", type: "service", tier: 2, driftStatus: "drift_detected" },
-  { id: "payment-gateway", title: "Платежный шлюз (Банк)", type: "service" },
-  { id: "courier-service", title: "Внешняя курьерская служба", type: "service" },
-]
-
-const CONTEXT_EDGES: DiagramEdge[] = [
-  { source: "customer", target: "archon-platform", protocol: "HTTPS", isDrift: false, label: "Оформление покупок" },
-  { source: "archon-platform", target: "payment-gateway", protocol: "REST", isDrift: false, label: "Проведение платежа" },
-  { source: "archon-platform", target: "courier-service", protocol: "REST", isDrift: false, label: "Доставка заказа" },
-]
-
-const CONTEXT_POSITIONS: Record<string, { x: number; y: number }> = {
-  customer: { x: 80, y: 240 },
-  "archon-platform": { x: 520, y: 240 },
-  "payment-gateway": { x: 1000, y: 120 },
-  "courier-service": { x: 1000, y: 360 },
-}
-
-const CONTEXT_EDGE_ROUTES: Record<
-  string,
-  { sourceHandle?: string; targetHandle?: string; offset?: number }
-> = {
-  "customer->archon-platform": { sourceHandle: "right", targetHandle: "left" },
-  "archon-platform->payment-gateway": { sourceHandle: "right", targetHandle: "left" },
-  "archon-platform->courier-service": { sourceHandle: "right", targetHandle: "left" },
-}
-
-// Mock Component View (Order Service internals)
-const COMPONENT_NODES: DiagramNode[] = [
-  { id: "order-controller", title: "OrderController (REST API)", type: "service", tier: 2 },
-  { id: "order-service-core", title: "OrderService (Бизнес-логика)", type: "service", tier: 2 },
-  { id: "order-repository", title: "OrderRepository (PostgreSQL)", type: "database" },
-  { id: "order-client", title: "OrderClient (Внешние вызовы)", type: "service", tier: 2, driftStatus: "drift_detected" },
-]
-
-const COMPONENT_EDGES: DiagramEdge[] = [
-  { source: "order-controller", target: "order-service-core", protocol: "Internal", isDrift: false, label: "invoke" },
-  { source: "order-service-core", target: "order-repository", protocol: "JPA", isDrift: false, label: "save/find" },
-  { source: "order-service-core", target: "order-client", protocol: "Internal", isDrift: false, label: "call external" },
-  { source: "order-client", target: "order-controller", protocol: "HTTP", isDrift: true, label: "ДЕФЕКТ: Внутренний цикл" },
-]
-
-const COMPONENT_POSITIONS: Record<string, { x: number; y: number }> = {
-  "order-controller": { x: 120, y: 150 },
-  "order-service-core": { x: 620, y: 150 },
-  "order-repository": { x: 620, y: 440 },
-  "order-client": { x: 120, y: 440 },
-}
-
-const COMPONENT_EDGE_ROUTES: Record<
-  string,
-  { sourceHandle?: string; targetHandle?: string; offset?: number }
-> = {
-  "order-controller->order-service-core": { sourceHandle: "right", targetHandle: "left" },
-  "order-service-core->order-repository": { sourceHandle: "bottom", targetHandle: "top" },
-  "order-service-core->order-client": { sourceHandle: "left-source", targetHandle: "right-target" },
-  "order-client->order-controller": { sourceHandle: "top-source", targetHandle: "bottom-target" },
+function isExpandedSystemNode(node: DiagramNode, allNodes: DiagramNode[]): boolean {
+  return (
+    node.type === "system" &&
+    node.data.role === "product" &&
+    node.data.expanded === true &&
+    allNodes.some((n) => n.parentId === node.id)
+  )
 }
 
 export function ArchitecturePage() {
-  const { data: diagramData, isLoading, isError, error, refetch } = useDiagram()
-
   const [viewLevel, setViewLevel] = React.useState<C4ViewLevel>("container")
+  const { data: diagramData, isLoading, isError, error, refetch } = useDiagram(viewLevel)
+
   const [searchQuery, setSearchQuery] = React.useState("")
   const [selectedNodeId, setSelectedNodeId] = React.useState<string | null>(null)
+  const [selectedEdgeId, setSelectedEdgeId] = React.useState<string | null>(null)
   const [isSheetOpen, setIsSheetOpen] = React.useState(false)
   const [isFullscreen, setIsFullscreen] = React.useState(false)
+  const [layoutResult, setLayoutResult] = React.useState<DiagramLayoutResult>({
+    positions: {},
+    absolutePositions: {},
+    edgeRoutes: {},
+  })
+  const [isLayouting, setIsLayouting] = React.useState(false)
 
-  // Current view nodes and edges
-  const activeNodesData: DiagramNode[] = React.useMemo(() => {
-    if (viewLevel === "context") return CONTEXT_NODES
-    if (viewLevel === "component") return COMPONENT_NODES
-    return diagramData?.nodes || []
-  }, [viewLevel, diagramData])
+  const activeNodesData = React.useMemo<DiagramNode[]>(
+    () => diagramData?.nodes ?? [],
+    [diagramData]
+  )
+  const activeEdgesData = React.useMemo<DiagramEdge[]>(
+    () => diagramData?.edges ?? [],
+    [diagramData]
+  )
 
-  const activeEdgesData: DiagramEdge[] = React.useMemo(() => {
-    if (viewLevel === "context") return CONTEXT_EDGES
-    if (viewLevel === "component") return COMPONENT_EDGES
-    return diagramData?.edges || []
-  }, [viewLevel, diagramData])
+  // Автораскладка elkjs с поддержкой parentId, габаритами лейблов и кэшем по (viewId, revision, level)
+  React.useEffect(() => {
+    if (!diagramData) return
+    let cancelled = false
 
-  const activePositions = React.useMemo(() => {
-    if (viewLevel === "context") return CONTEXT_POSITIONS
-    if (viewLevel === "component") return COMPONENT_POSITIONS
-    return CONTAINER_POSITIONS
-  }, [viewLevel])
+    void computeDiagramLayout(
+      diagramData.viewId,
+      diagramData.revision,
+      diagramData.level,
+      diagramData.nodes,
+      diagramData.edges
+    )
+      .then((res) => {
+        if (!cancelled) {
+          setLayoutResult(res)
+          setIsLayouting(false)
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setIsLayouting(false)
+        }
+      })
 
-  // Convert to ReactFlow Nodes
+    return () => {
+      cancelled = true
+    }
+  }, [diagramData])
+
+  const openEdgeInspector = React.useCallback((edgeId: string) => {
+    setSelectedNodeId(null)
+    setSelectedEdgeId(edgeId)
+    setIsSheetOpen(true)
+  }, [])
+
+  // Конвертация в React Flow Nodes (родительские рамки строго ДО дочерних узлов)
   const initialNodes: Node[] = React.useMemo(() => {
-    return activeNodesData.map((node) => {
-      const pos = activePositions[node.id] || { x: 200, y: 200 }
+    const query = searchQuery.trim().toLowerCase()
+
+    const ordered = [...activeNodesData].sort((a, b) => {
+      const aHasParent = a.parentId ? 1 : 0
+      const bHasParent = b.parentId ? 1 : 0
+      return aHasParent - bHasParent
+    })
+
+    return ordered.map((node) => {
+      const box = layoutResult.positions[node.id] || {
+        x: 80,
+        y: 80,
+        width: LEAF_WIDTH,
+        height: LEAF_HEIGHT,
+      }
+      const expandedFrame = isExpandedSystemNode(node, activeNodesData)
+
       const incomingCount = activeEdgesData.filter((e) => e.target === node.id).length
       const outgoingCount = activeEdgesData.filter((e) => e.source === node.id).length
 
       const isMatchingSearch =
-        searchQuery.trim() !== "" &&
-        (node.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          node.id.toLowerCase().includes(searchQuery.toLowerCase()))
+        query !== "" &&
+        (node.data.title.toLowerCase().includes(query) ||
+          node.id.toLowerCase().includes(query) ||
+          (node.data.technology?.toLowerCase().includes(query) ?? false) ||
+          (node.data.owner?.toLowerCase().includes(query) ?? false))
 
-      return {
+      const rfNode: Node = {
         id: node.id,
-        type: "c4Node",
-        position: pos,
+        type: expandedFrame ? "c4SystemFrame" : "c4Node",
+        position: { x: box.x, y: box.y },
         data: {
-          title: node.title,
-          type: node.type,
-          tier: node.tier,
-          driftStatus: node.driftStatus,
+          ...node.data,
+          entityId: node.id,
+          nodeType: node.type,
           incomingCount,
           outgoingCount,
         },
         selected: node.id === selectedNodeId || isMatchingSearch,
       }
-    })
-  }, [activeNodesData, activeEdgesData, activePositions, selectedNodeId, searchQuery])
 
-  // Convert to ReactFlow Edges
+      if (expandedFrame) {
+        rfNode.width = box.width
+        rfNode.height = box.height
+        rfNode.zIndex = 0
+      } else {
+        rfNode.zIndex = 10
+      }
+
+      if (node.parentId && activeNodesData.some((p) => p.id === node.parentId)) {
+        rfNode.parentId = node.parentId
+        rfNode.extent = "parent"
+      }
+
+      return rfNode
+    })
+  }, [activeNodesData, activeEdgesData, layoutResult, selectedNodeId, searchQuery])
+
+  // Конвертация в React Flow Edges с маршрутами от ELK без пересечений
   const initialEdges: Edge[] = React.useMemo(() => {
-    return activeEdgesData.map((edge, index) => {
-      const isRelatedToSelected =
+    return activeEdgesData.map((edge) => {
+      const isGhost = edge.type === "ghost" || edge.data.isGhost
+      const needsReview = edge.data.needsReview
+      const isSelected = edge.id === selectedEdgeId
+      const isRelatedToSelectedNode =
         Boolean(selectedNodeId) && (edge.source === selectedNodeId || edge.target === selectedNodeId)
 
-      const route =
-        viewLevel === "container"
-          ? CONTAINER_EDGE_ROUTES[`${edge.source}->${edge.target}`]
-          : viewLevel === "component"
-          ? COMPONENT_EDGE_ROUTES[`${edge.source}->${edge.target}`]
-          : CONTEXT_EDGE_ROUTES[`${edge.source}->${edge.target}`]
+      const elkRoute = layoutResult.edgeRoutes[edge.id]
+
+      const strokeColor = isGhost
+        ? "#f43f5e"
+        : isSelected || isRelatedToSelectedNode
+        ? "#6366f1"
+        : needsReview
+        ? "#f59e0b"
+        : "#52525b"
 
       return {
-        id: `e-${edge.source}-${edge.target}-${index}`,
+        id: edge.id,
         source: edge.source,
         target: edge.target,
-        sourceHandle: route?.sourceHandle,
-        targetHandle: route?.targetHandle,
-        animated: edge.isDrift,
-        type: "smoothstep",
-        pathOptions: route?.offset ? { offset: route.offset, borderRadius: 16 } : { borderRadius: 16 },
-        label: formatEdgeLabel(edge.label || edge.protocol),
-        labelStyle: {
-          fill: edge.isDrift ? "#f43f5e" : "#e4e4e7",
-          fontSize: 11,
-          fontFamily: "ui-monospace, monospace",
-          fontWeight: 600,
+        sourceHandle: "right",
+        targetHandle: "left",
+        type: "c4ElkEdge",
+        animated: isGhost,
+        data: {
+          labelText: formatEdgeDisplayLabel(edge),
+          isGhost,
+          needsReview,
+          isSelected,
+          isRelatedToSelectedNode,
+          elkPoints: elkRoute?.points,
+          elkLabelBox: elkRoute?.labelBox,
+          sourceAbsPos: elkRoute?.sourceAbsPos,
+          targetAbsPos: elkRoute?.targetAbsPos,
+          onLabelClick: openEdgeInspector,
         },
         style: {
-          stroke: edge.isDrift
-            ? "#f43f5e"
-            : isRelatedToSelected
-            ? "#6366f1"
-            : "#52525b",
-          strokeWidth: edge.isDrift ? 2.5 : isRelatedToSelected ? 2 : 1.5,
-          strokeDasharray: edge.isDrift ? "5 5" : undefined,
+          stroke: strokeColor,
+          strokeWidth: isGhost || isSelected ? 2.5 : isRelatedToSelectedNode || needsReview ? 2 : 1.5,
+          strokeDasharray: isGhost ? "6 4" : needsReview ? "4 3" : undefined,
         },
-        labelBgStyle: {
-          fill: "#18181b",
-          fillOpacity: 0.95,
-          stroke: edge.isDrift ? "#f43f5e" : "#27272a",
-          strokeWidth: 1.5,
-          rx: 6,
-          ry: 6,
-        },
-        labelBgPadding: [8, 5] as [number, number],
         markerEnd: {
           type: MarkerType.ArrowClosed,
-          color: edge.isDrift ? "#f43f5e" : isRelatedToSelected ? "#6366f1" : "#52525b",
+          color: strokeColor,
           width: 14,
           height: 14,
         },
+        zIndex: isGhost || isSelected ? 20 : 5,
       }
     })
-  }, [activeEdgesData, selectedNodeId, viewLevel])
+  }, [activeEdgesData, layoutResult, selectedNodeId, selectedEdgeId, openEdgeInspector])
 
   const [nodes, setNodes, onNodesChange] = useNodesState(initialNodes)
   const [edges, setEdges, onEdgesChange] = useEdgesState(initialEdges)
 
-  // Keep state synchronized with memoized items
   React.useEffect(() => {
     setNodes(initialNodes)
   }, [initialNodes, setNodes])
@@ -286,20 +259,40 @@ export function ArchitecturePage() {
     setEdges(initialEdges)
   }, [initialEdges, setEdges])
 
-  // Handle click on node: select and open Sheet
   const handleNodeClick = (_event: React.MouseEvent, node: Node) => {
+    setSelectedEdgeId(null)
     setSelectedNodeId(node.id)
     setIsSheetOpen(true)
   }
 
-  // Handle click on canvas background: close Sheet
-  const handlePaneClick = () => {
-    setSelectedNodeId(null)
+  const handleEdgeClick = (_event: React.MouseEvent, edge: Edge) => {
+    openEdgeInspector(edge.id)
   }
 
-  const selectedNodeObject = React.useMemo(() => {
-    return activeNodesData.find((n) => n.id === selectedNodeId) || null
-  }, [activeNodesData, selectedNodeId])
+  const handlePaneClick = () => {
+    setSelectedNodeId(null)
+    setSelectedEdgeId(null)
+    setIsSheetOpen(false)
+  }
+
+  const selectedNodeObject = React.useMemo(
+    () => activeNodesData.find((n) => n.id === selectedNodeId) || null,
+    [activeNodesData, selectedNodeId]
+  )
+
+  const selectedEdgeObject = React.useMemo(
+    () => activeEdgesData.find((e) => e.id === selectedEdgeId) || null,
+    [activeEdgesData, selectedEdgeId]
+  )
+
+  const handleSelectLevel = (nextLevel: C4ViewLevel) => {
+    if (nextLevel === viewLevel) return
+    setIsLayouting(true)
+    setViewLevel(nextLevel)
+    setSelectedNodeId(null)
+    setSelectedEdgeId(null)
+    setIsSheetOpen(false)
+  }
 
   return (
     <div
@@ -309,25 +302,30 @@ export function ArchitecturePage() {
           : "h-[calc(100vh-6rem)]"
       }`}
     >
-      {/* 1. Header & Controls Bar */}
+      {/* 1. Header & C4 View Level Switcher */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 shrink-0">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-zinc-100 flex items-center gap-2.5">
-            <Network className="h-6 w-6 text-indigo-400" />
-            Интерактивная архитектурная карта
-          </h1>
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <h1 className="text-2xl font-bold tracking-tight text-zinc-100 flex items-center gap-2.5">
+              <Network className="h-6 w-6 text-indigo-400" />
+              {diagramData?.title || "Архитектурная карта"}
+            </h1>
+            {diagramData?.revision && (
+              <span className="font-mono text-[11px] px-2 py-0.5 rounded bg-zinc-900 border border-zinc-800 text-zinc-400">
+                rev: {diagramData.revision}
+              </span>
+            )}
+          </div>
           <p className="text-sm text-zinc-400 mt-0.5">
-            Граф архитектурных сервисов, зависимостей и контроль дефектов дрейфа в реальном времени.
+            Граф Canvas v1.0 с автоматической раскладкой ELK, ghost-связями и маркерами проверки.
           </p>
         </div>
 
         {/* C4 View Level Navigation Buttons */}
         <div className="inline-flex rounded-lg border border-zinc-800 bg-zinc-900 p-1 text-xs shadow-sm">
           <button
-            onClick={() => {
-              setViewLevel("context")
-              setSelectedNodeId(null)
-            }}
+            type="button"
+            onClick={() => handleSelectLevel("context")}
             className={`px-3 py-1.5 rounded-md font-medium transition-all flex items-center gap-1.5 ${
               viewLevel === "context"
                 ? "bg-indigo-600 text-white shadow"
@@ -338,10 +336,8 @@ export function ArchitecturePage() {
             1. System Context
           </button>
           <button
-            onClick={() => {
-              setViewLevel("container")
-              setSelectedNodeId(null)
-            }}
+            type="button"
+            onClick={() => handleSelectLevel("container")}
             className={`px-3 py-1.5 rounded-md font-medium transition-all flex items-center gap-1.5 ${
               viewLevel === "container"
                 ? "bg-indigo-600 text-white shadow"
@@ -349,28 +345,23 @@ export function ArchitecturePage() {
             }`}
           >
             <Box className="h-3.5 w-3.5" />
-            2. Containers (Сервисы)
+            2. Containers
           </button>
           <button
-            onClick={() => {
-              setViewLevel("component")
-              setSelectedNodeId(null)
-            }}
-            className={`px-3 py-1.5 rounded-md font-medium transition-all flex items-center gap-1.5 ${
-              viewLevel === "component"
-                ? "bg-indigo-600 text-white shadow"
-                : "text-zinc-400 hover:text-zinc-200"
-            }`}
+            type="button"
+            disabled
+            title="Уровень Component появится в версии контракта v1.1"
+            className="px-3 py-1.5 rounded-md font-medium flex items-center gap-1.5 text-zinc-500 opacity-60 cursor-not-allowed"
           >
             <Layers className="h-3.5 w-3.5" />
-            3. Components
+            <span>3. Components</span>
+            <span className="text-[9px] font-mono px-1 py-0.2 rounded bg-zinc-800 text-zinc-400">v1.1</span>
           </button>
         </div>
       </div>
 
       {/* 2. Toolbar & Legend */}
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 shrink-0">
-        {/* Search by node title or ID */}
         <div className="relative w-full sm:w-72">
           <Search className="absolute left-3 top-2.5 h-4 w-4 text-zinc-500" />
           <Input
@@ -381,30 +372,31 @@ export function ArchitecturePage() {
           />
         </div>
 
-        {/* Legend & Controls */}
         <div className="flex items-center gap-3 flex-wrap">
-          {/* Legend Items */}
-          <div className="hidden lg:flex items-center gap-3 px-3 py-1.5 rounded-lg border border-zinc-800 bg-zinc-900/80 text-xs text-zinc-400">
+          <div className="hidden lg:flex items-center gap-3.5 px-3 py-1.5 rounded-lg border border-zinc-800 bg-zinc-900/80 text-xs text-zinc-400">
             <span className="flex items-center gap-1.5">
               <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" />
               В актуале
             </span>
             <span className="flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-full bg-rose-500 animate-pulse" />
-              Дрейф (аномалия)
+              <span className="w-4 h-0.5 border-b-2 border-dashed border-rose-500" />
+              Ghost / дрейф (нет в доках)
             </span>
             <span className="flex items-center gap-1.5">
-              <span className="w-4 h-0.5 border-b-2 border-dashed border-rose-500" />
-              Запрещенная связь
+              <span className="h-2.5 w-2.5 rounded-full bg-amber-500" />
+              Проверить (needsReview)
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span className="w-3.5 h-2.5 rounded border border-dashed border-indigo-400/70" />
+              Рамка продукта
             </span>
           </div>
 
-          {/* Fullscreen Button */}
           <Button
             variant="outline"
             size="sm"
             onClick={() => setIsFullscreen(!isFullscreen)}
-            className="h-9 px-3 text-xs border-zinc-800 bg-zinc-900 hover:bg-zinc-850 text-zinc-300"
+            className="h-9 px-3 text-xs border-zinc-800 bg-zinc-900 hover:bg-zinc-800 text-zinc-300"
           >
             {isFullscreen ? (
               <>
@@ -423,18 +415,15 @@ export function ArchitecturePage() {
 
       {/* 3. Main Interactive Diagram Canvas */}
       <div className="flex-1 rounded-xl border border-zinc-800 bg-zinc-950/90 overflow-hidden relative shadow-inner">
-        {/* Loading State */}
-        {isLoading && <ArchitectureMapSkeleton />}
+        {(isLoading || isLayouting) && <ArchitectureMapSkeleton />}
 
-        {/* Error State */}
         {isError && (
           <div className="absolute inset-0 z-20 flex items-center justify-center p-6 bg-zinc-950">
             <ErrorState error={error} title="Не удалось построить архитектурный граф" onRetry={() => refetch()} />
           </div>
         )}
 
-        {/* Empty Graph State */}
-        {!isLoading && !isError && nodes.length === 0 && (
+        {!isLoading && !isLayouting && !isError && nodes.length === 0 && (
           <div className="absolute inset-0 z-20 flex items-center justify-center p-6 bg-zinc-950">
             <EmptyState
               title="Архитектурный граф пуст"
@@ -443,8 +432,8 @@ export function ArchitecturePage() {
           </div>
         )}
 
-        {/* Interactive ReactFlow View */}
         <ReactFlow
+          key={`${viewLevel}-${diagramData?.revision ?? "init"}-${Object.keys(layoutResult.positions).length}`}
           nodes={nodes}
           edges={edges}
           onNodesChange={onNodesChange}
@@ -454,16 +443,17 @@ export function ArchitecturePage() {
           elevateNodesOnSelect={false}
           elevateEdgesOnSelect={false}
           onNodeClick={handleNodeClick}
+          onEdgeClick={handleEdgeClick}
           onPaneClick={handlePaneClick}
           nodeTypes={nodeTypes}
+          edgeTypes={edgeTypes}
           fitView
+          fitViewOptions={{ padding: 0.14 }}
           minZoom={0.2}
           maxZoom={2}
-          defaultEdgeOptions={{ type: "smoothstep" }}
           proOptions={{ hideAttribution: true }}
           className="bg-zinc-950"
         >
-          {/* Subtle dark grid background with optimized dot density */}
           <Background
             variant={BackgroundVariant.Dots}
             gap={24}
@@ -471,14 +461,12 @@ export function ArchitecturePage() {
             color="#27272a"
           />
 
-          {/* Navigation controls (Zoom + Pan) */}
           <Controls
             position="bottom-left"
             className="!bg-zinc-900 !border-zinc-800 !rounded-lg !shadow-lg [&>button]:!border-zinc-800 [&>button]:!text-zinc-300 [&>button]:hover:!bg-zinc-800"
             showInteractive={false}
           />
 
-          {/* MiniMap in bottom right with static color mapping */}
           <MiniMap
             position="bottom-right"
             className="!bg-zinc-900/95 !border-zinc-800 !rounded-lg shadow-lg hidden md:block"
@@ -487,21 +475,26 @@ export function ArchitecturePage() {
           />
         </ReactFlow>
 
-        {/* View Hint Footer - centered at the bottom to avoid overlapping Controls (bottom-left) and MiniMap (bottom-right) */}
         <div className="absolute bottom-3.5 left-1/2 -translate-x-1/2 pointer-events-none text-[11px] text-zinc-400 bg-zinc-900/95 px-3 py-1 rounded-md border border-zinc-800 shadow-lg hidden sm:block whitespace-nowrap z-10 select-none">
-          Кликните по узлу сервиса, чтобы открыть панель паспорта и связей. Перетаскивание — панорамирование, колесо мыши — зум.
+          Кликните по узлу или связи, чтобы открыть детали и доказательства (Evidence Review).
         </div>
       </div>
 
-      {/* 4. Slide-out Service Details Sheet */}
+      {/* 4. Slide-out Inspector Sheet (Node & Edge) */}
       <ServiceDetailsSheet
         node={selectedNodeObject}
+        edge={selectedEdgeObject}
         edges={activeEdgesData}
         allNodes={activeNodesData}
-        open={isSheetOpen && Boolean(selectedNodeObject)}
+        open={isSheetOpen && Boolean(selectedNodeObject || selectedEdgeObject)}
+        onSelectEdge={(edge) => {
+          setSelectedNodeId(null)
+          setSelectedEdgeId(edge.id)
+        }}
         onClose={() => {
           setIsSheetOpen(false)
           setSelectedNodeId(null)
+          setSelectedEdgeId(null)
         }}
       />
     </div>
