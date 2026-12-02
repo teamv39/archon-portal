@@ -7,6 +7,7 @@ import { ServicesPage } from "@/pages/ServicePage"
 import { ServicePassportPage } from "@/pages/ServicePassportPage"
 import { InboxPage } from "@/pages/InboxPage"
 import { ArchitecturePage } from "@/pages/ArchitecturePage"
+import { ConnectRepositoryPage } from "@/pages/ConnectRepositoryPage"
 
 export function App() {
   return (
@@ -24,6 +25,7 @@ export function App() {
               <Route path="/services/:id" element={<ServicePassportPage />} />
               <Route path="/findings" element={<InboxPage />} />
               <Route path="/architecture" element={<ArchitecturePage />} />
+              <Route path="/repositories" element={<ConnectRepositoryPage />} />
             </Route>
           </Route>
 
