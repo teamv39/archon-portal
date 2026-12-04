@@ -13,6 +13,8 @@ import { Pool } from 'undici'
 import { verifySession } from './hooks/verifySession.js'
 import { CoreServiceClient } from './clients/coreClient.js'
 import { CoreServiceError } from './utils/errors.js'
+import { integrationRoutes } from './routes/integrations.js'
+import { repositoryRoutes } from './routes/repositories.js'
 
 const fastify = Fastify({
   logger: {
@@ -72,6 +74,7 @@ const start = async () => {
 
   const schema = S.object()
     .prop('CORE_SERVICE_URL', S.string().required().default('http://localhost:8080'))
+    .prop('FRONTEND_URL', S.string().default('http://localhost:8080'))
     .prop('MOCK_MODE', S.boolean().default(true))
     .valueOf()
 
@@ -135,6 +138,9 @@ const start = async () => {
     await protectedRoutes.register(servicesRoutes)
     await protectedRoutes.register(findingsRoutes)
     await protectedRoutes.register(diagramsRoutes)
+    
+    await protectedRoutes.register(integrationRoutes)
+    await protectedRoutes.register(repositoryRoutes)
   }, { prefix: '/api' })
 
   try {
