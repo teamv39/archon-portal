@@ -192,3 +192,21 @@ export interface MockServiceDetails {
   brokerTopics: Record<string, string[]>
   additionalContracts: Record<string, MockContractDetail[]>
 }
+
+export type GitProvider = 'github' | 'gitlab' | 'bitbucket'
+export type RepositorySyncStatus = 'idle' | 'syncing' | 'synced' | 'error'
+export interface Repository {
+  id: string
+  name: string                 // 'order-service'
+  fullName: string             // 'teamv39/order-service'
+  url: string                  // 'https://github.com/teamv39/order-service'
+  provider: GitProvider        // 'github'
+  defaultBranch: string        // 'main'
+  
+  lastAnalyzedCommit?: string  // '7a5c851234abcd...' хеш коммита
+  lastAnalysisTime?: string    // '2026-11-28T19:30:00Z'
+  serviceId?: string           // к какому сервису привязан (из связи CONTAINS)
+  
+  isConnected: boolean         // подключен ли репозиторий в Archon
+  syncStatus: RepositorySyncStatus // статус фонового анализа
+}
