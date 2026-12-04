@@ -2,6 +2,7 @@ import type { CoreServiceClient } from '../clients/coreClient.js'
 
 export interface AppConfig {
   CORE_SERVICE_URL: string
+  FRONTEND_URL: string
   MOCK_MODE: boolean
 }
 
