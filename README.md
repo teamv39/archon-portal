@@ -80,6 +80,21 @@
 **Запуск одной командой:**
 * docker compose -f docker-compose.staging.yml up --build
 
+**Что происходит при запуске:**
+1. Собирается база данных PostgreSQL с расширением Apache AGE (для работы с графами).
+2. При первом старте автоматически применяется скрипт `seed_sample_graph.sql`, который наполняет базу тестовыми данными (6 сервисов, 5 контрактов, зависимости и архитектурные дефекты).
+3. Поднимаются Redis и Qdrant.
+4. Запускается портал: BFF на 5000 порту и Frontend (Nginx) на 8080.
+*(Примечание: так как API ядра `archon-core-service` находится в разработке, BFF пока работает в режиме `MOCK_MODE=true`).*
+
+**Доступные сервисы:**
+* **Портал:** `http://localhost:8080`
+* **BFF (напрямую):** `http://localhost:5000`
+* **Qdrant UI:** `http://localhost:6333/dashboard`
+
+**Остановка стека:**
+* docker compose -f docker-compose.staging.yml down
+
 
 ## Git Workflow и правила ветвления
 

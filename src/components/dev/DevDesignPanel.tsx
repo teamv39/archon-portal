@@ -71,7 +71,7 @@ const DEFAULT_SETTINGS: DevTokenSettings = {
   inboxCardPadding: "0.875rem",
 
   // C4 Map
-  c4NodeWidth: "240px",
+  c4NodeWidth: "280px",
   c4NodeRadius: "0.75rem",
   c4DriftGlow: "normal",
 }
@@ -623,7 +623,7 @@ export function DevDesignPanel() {
                     {[
                       { label: "210px", value: "210px" },
                       { label: "240px", value: "240px" },
-                      { label: "270px", value: "270px" },
+                      { label: "280px", value: "280px" },
                       { label: "300px", value: "300px" },
                     ].map((opt) => (
                       <button
