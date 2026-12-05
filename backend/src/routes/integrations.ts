@@ -24,13 +24,13 @@ export const integrationRoutes: FastifyPluginAsync = async (fastify) => {
         redirect_uri: `${fastify.config.BACKEND_URL}/api/integrations/${p}/callback`,
     })
 
-    fastify.get<{ Params: { provider: OAuthProvider } }>('/integrations/:provider', async (req, reply) => {
+    fastify.get<{ Params: { provider: OAuthProvider } }>('/integrations/:provider(github|gitlab)', async (req, reply) => {
         const { provider } = req.params
         if (fastify.config.MOCK_MODE) {
             if (mockStorage.getGitConnected()) {
-                return { isConnected: true, account: 'teamv39', provider: 'github' }
+                return { isConnected: true, account: 'teamv39', provider: provider }
             }
-            else return { isConnected: false, account: null, provider: 'github' }
+            else return { isConnected: false, account: null, provider: provider }
         }
 
         const sessionId = req.cookies.session_id
@@ -38,6 +38,17 @@ export const integrationRoutes: FastifyPluginAsync = async (fastify) => {
 
         const token = sessionStorage.getOAuthToken(sessionId, provider)
         return { isConnected: Boolean(token), provider }
+    })
+
+    fastify.get<{ Params: { provider: OAuthProvider } }>('/integrations/:provider/orgs', async (req, reply) => {
+        if (fastify.config.MOCK_MODE) {
+            return [ 
+                {id: 'org1', login: 'teamv39', repositoriesCount: 5, hasAccess: true},
+                {id: 'org2', login: 'oootmiv-deneg', repositoriesCount: 3, hasAccess: false},
+            ]
+        }
+
+        return reply.status(501).send({ error: 'Not implemented' })
     })
 
     fastify.get<{ Params: { provider: OAuthProvider } }>('/integrations/:provider/authorize', async (req, reply) => {
