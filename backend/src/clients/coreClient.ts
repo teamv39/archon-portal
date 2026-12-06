@@ -61,8 +61,12 @@ export class CoreServiceClient {
         const result = await this.request<Service[]>('/api/v1/services')
         return result ?? []
     }
-    async getC4Diagram() {
-        return this.request<DiagramResponse>('/api/v1/diagrams/c4')
+    async getC4Diagram(params?: { product?: string | undefined; level?: string | undefined }) {
+        const query = new URLSearchParams()
+        if (params?.product) query.set('product', params.product)
+        if (params?.level) query.set('level', params.level)
+        const qs = query.toString()
+        return this.request<DiagramResponse>(`/api/v1/diagrams/c4${qs ? `?${qs}` : ''}`)
     }
     async getFindings(params?: FindingsFilter) {
         const query = new URLSearchParams()

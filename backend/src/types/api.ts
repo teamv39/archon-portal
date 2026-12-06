@@ -76,27 +76,68 @@ export interface Finding {
   evidence: FindingEvidence;
 }
 
-// Моковый граф c4
+// Граф C4 (Canvas Graph v1.0)
+
+export type CanvasLevel = 'context' | 'container';
+export type CanvasNodeType = 'system' | 'service' | 'database' | 'queue';
+export type CanvasNodeRole = 'product' | 'container' | 'external';
+export type CanvasContainerKind = 'service' | 'database' | 'cache' | 'queue' | 'storage' | 'job' | 'other';
+export type CanvasExternalScope = 'internal' | 'external';
+export type CanvasEdgeType = 'dependency' | 'ghost';
+export type CanvasRelationshipKind = 'api_call' | 'data' | 'event' | 'sync' | 'async' | 'other';
+
+export interface DiagramNodeData {
+  title: string;
+  role: CanvasNodeRole;
+  kind?: CanvasContainerKind;
+  scope?: CanvasExternalScope;
+  expanded?: boolean;
+  technology: string | null;
+  description: string | null;
+  owner: string | null;
+  evidenceFiles: string[];
+  driftCount: number;
+  status: DriftStatus;
+  needsReview: boolean;
+  reviewReasons: string[];
+  findingIds: string[];
+}
 
 export interface DiagramNode {
   id: string;
-  title: string;
-  type: 'service' | 'database' | 'queue';
-  tier?: number;
-  driftStatus?: DriftStatus;
+  type: CanvasNodeType;
+  parentId?: string;
+  data: DiagramNodeData;
+}
+
+export interface DiagramEdgeData {
+  label: string;
+  kinds: CanvasRelationshipKind[];
+  protocol: string | null;
+  isGhost: boolean;
+  confidence: number | null;
+  needsReview: boolean;
+  reviewReasons: string[];
+  evidenceFiles: string[];
+  findingIds: string[];
+  lifted: boolean;
+  relationshipIds: string[];
 }
 
 export interface DiagramEdge {
+  id: string;
   source: string;
   target: string;
-  protocol: string;
-  isDrift: boolean;
-  label?: string;
+  type: CanvasEdgeType;
+  data: DiagramEdgeData;
 }
 
 export interface DiagramResponse {
+  $schema_version: '1.0';
   viewId: string;
+  level: CanvasLevel;
   title: string;
+  revision: string;
   nodes: DiagramNode[];
   edges: DiagramEdge[];
 }
@@ -150,4 +191,22 @@ export interface MockServiceDetails {
   databases: Record<string, string[]>
   brokerTopics: Record<string, string[]>
   additionalContracts: Record<string, MockContractDetail[]>
+}
+
+export type GitProvider = 'github' | 'gitlab' | 'bitbucket'
+export type RepositorySyncStatus = 'idle' | 'syncing' | 'synced' | 'error'
+export interface Repository {
+  id: string
+  name: string                 // 'order-service'
+  fullName: string             // 'teamv39/order-service'
+  url: string                  // 'https://github.com/teamv39/order-service'
+  provider: GitProvider        // 'github'
+  defaultBranch: string        // 'main'
+  
+  lastAnalyzedCommit?: string  // '7a5c851234abcd...' хеш коммита
+  lastAnalysisTime?: string    // '2026-11-28T19:30:00Z'
+  serviceId?: string           // к какому сервису привязан (из связи CONTAINS)
+  
+  isConnected: boolean         // подключен ли репозиторий в Archon
+  syncStatus: RepositorySyncStatus // статус фонового анализа
 }
