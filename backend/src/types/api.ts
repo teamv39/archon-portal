@@ -198,6 +198,7 @@ export type RepositorySyncStatus = 'idle' | 'syncing' | 'synced' | 'error'
 export interface Repository {
   id: string
   name: string                 // 'order-service'
+  org: string                  // 'teamv39'
   fullName: string             // 'teamv39/order-service'
   url: string                  // 'https://github.com/teamv39/order-service'
   provider: GitProvider        // 'github'
@@ -209,4 +210,8 @@ export interface Repository {
   
   isConnected: boolean         // подключен ли репозиторий в Archon
   syncStatus: RepositorySyncStatus // статус фонового анализа
+
+  visibility: 'Public' | 'Private'
+  language: string
+  hasAccess?: boolean
 }
