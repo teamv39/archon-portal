@@ -26,6 +26,7 @@ export function App() {
               <Route path="/findings" element={<InboxPage />} />
               <Route path="/architecture" element={<ArchitecturePage />} />
               <Route path="/repositories" element={<ConnectRepositoryPage />} />
+              <Route path="/onboarding" element={<ConnectRepositoryPage />} />
             </Route>
           </Route>
 

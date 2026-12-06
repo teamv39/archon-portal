@@ -11,7 +11,7 @@ export const repositoryRoutes: FastifyPluginAsync = async (fastify) => {
         return reply.status(400).send({ error: 'Сначала подключите Git' })
       }
       const repos = mockStorage.getRepositories()
-      org ? repos.filter((repo) => repo.org === org) : repos
+      return org ? repos.filter((repo) => repo.org === org) : repos
     }
 
     return reply.status(501).send({ error: 'Not implemented' })

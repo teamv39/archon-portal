@@ -1,186 +1,292 @@
 import * as React from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { ApiError, apiFetch } from '@/lib/api-client'
 import type {
   AccessErrorInfo,
   AnalysisStage,
-  ConnectedRepository,
+  ApiAnalysisStep,
+  ApiOrganization,
+  ApiRepository,
   GitHubOrganization,
   GitHubRepository,
+  GitIntegrationStatus,
+  RepositoryAnalysisResponse,
 } from '@/types/repository'
 
-// Мок-данные организаций по макету ARCH-63 (1 Organization.svg).
-// При готовности ARCH-59 будут заменены на GET /api/integrations/github/orgs.
-export const MOCK_ORGANIZATIONS: GitHubOrganization[] = [
-  {
-    id: 'org-teamv39',
-    login: 'teamv39',
-    letter: 'T',
-    repositoriesCount: 12,
-    hasAccess: true,
-  },
-  {
-    id: 'org-archon-lab',
-    login: 'archon-lab',
-    letter: 'A',
-    repositoriesCount: 5,
-    hasAccess: true,
-  },
-  {
-    id: 'org-personal-sandbox',
-    login: 'personal-sandbox',
-    letter: 'P',
-    repositoriesCount: 3,
-    hasAccess: false,
-  },
-]
+const INTEGRATIONS_KEY = ['integrations', 'github'] as const
+const ORGS_KEY = ['integrations', 'github', 'orgs'] as const
+const REPOSITORIES_KEY = ['repositories'] as const
 
-// Мок-данные репозиториев по макету ARCH-63 (2 Repository.svg).
-// При готовности ARCH-59 будут заменены на GET /api/integrations/github/orgs/:org/repos.
-export const MOCK_REPOSITORIES: GitHubRepository[] = [
-  {
-    id: 'repo-billing',
-    orgId: 'org-teamv39',
-    fullName: 'teamv39/billing',
-    visibility: 'Private',
-    language: 'Kotlin',
-    hasAccess: true,
-  },
-  {
-    id: 'repo-auth-gateway',
-    orgId: 'org-teamv39',
-    fullName: 'teamv39/auth-gateway',
-    visibility: 'Private',
-    language: 'Kotlin',
-    hasAccess: true,
-  },
-  {
-    id: 'repo-notify-worker',
-    orgId: 'org-teamv39',
-    fullName: 'teamv39/notify-worker',
-    visibility: 'Public',
-    language: 'Python',
-    hasAccess: true,
-  },
-  {
-    id: 'repo-search-api',
-    orgId: 'org-teamv39',
-    fullName: 'teamv39/search-api',
-    visibility: 'Private',
-    language: 'Go',
-    hasAccess: true,
-  },
-  {
-    id: 'repo-archon-core',
-    orgId: 'org-archon-lab',
-    fullName: 'archon-lab/archon-core',
-    visibility: 'Private',
-    language: 'Kotlin',
-    hasAccess: true,
-  },
-  {
-    id: 'repo-restricted-vault',
-    orgId: 'org-archon-lab',
-    fullName: 'archon-lab/security-vault',
-    visibility: 'Private',
-    language: 'Rust',
-    hasAccess: false,
-  },
-  {
-    id: 'repo-sandbox-demo',
-    orgId: 'org-personal-sandbox',
-    fullName: 'personal-sandbox/demo-shop',
-    visibility: 'Public',
-    language: 'TypeScript',
-    hasAccess: false,
-  },
-]
+export function mapAnalysisStepsToStages(steps?: ApiAnalysisStep[]): AnalysisStage[] {
+  if (!steps || steps.length === 0) {
+    return [
+      { id: 'clone', label: 'Клонирование репозитория', status: 'running', durationLabel: 'идёт' },
+      { id: 'parse_code', label: 'Парсинг кодовой базы', status: 'pending', durationLabel: 'ожидает' },
+      { id: 'read_docs', label: 'Чтение документации', status: 'pending', durationLabel: 'ожидает' },
+      { id: 'build_graph', label: 'Построение графа зависимостей', status: 'pending', durationLabel: 'ожидает' },
+      { id: 'find_drift', label: 'Поиск архитектурных расхождений', status: 'pending', durationLabel: 'ожидает' },
+    ]
+  }
 
-// Этапы первичного анализа по макету ARCH-63 (3 Analysis.svg)
-export function createInitialAnalysisStages(): AnalysisStage[] {
-  return [
-    { id: 'clone', label: 'Клонирование репозитория', status: 'done', durationLabel: '12 с' },
-    { id: 'parse', label: 'Разбор кода', status: 'done', durationLabel: '28 с' },
-    { id: 'docs', label: 'Чтение документации', status: 'running', durationLabel: 'идёт' },
-    { id: 'graph', label: 'Построение графа знаний', status: 'pending', durationLabel: 'ожидает' },
-    { id: 'drift', label: 'Поиск расхождений', status: 'pending', durationLabel: 'ожидает' },
-  ]
+  return steps.map((step) => {
+    if (step.status === 'completed') {
+      return {
+        id: step.id,
+        label: step.title,
+        status: 'done',
+        durationLabel: step.durationSeconds !== undefined ? `${step.durationSeconds} с` : undefined,
+      }
+    }
+    if (step.status === 'in_progress') {
+      return {
+        id: step.id,
+        label: step.title,
+        status: 'running',
+        durationLabel: 'идёт',
+      }
+    }
+    return {
+      id: step.id,
+      label: step.title,
+      status: 'pending',
+      durationLabel: 'ожидает',
+    }
+  })
+}
+
+export function useRepositoryAnalysis(repoId: string | null) {
+  const queryClient = useQueryClient()
+
+  const query = useQuery({
+    queryKey: ['repository-analysis', repoId],
+    enabled: Boolean(repoId),
+    queryFn: () => apiFetch<RepositoryAnalysisResponse>(`/api/repositories/${repoId}/analysis`),
+    refetchInterval: (q) => (q.state.data?.status === 'in_progress' ? 2000 : false),
+  })
+
+  React.useEffect(() => {
+    if (query.data?.status === 'completed') {
+      void queryClient.invalidateQueries({ queryKey: REPOSITORIES_KEY })
+    }
+  }, [query.data?.status, queryClient])
+
+  return query
 }
 
 export function useRepositories() {
-  const [connectedRepos, setConnectedRepos] = React.useState<ConnectedRepository[]>([])
+  const queryClient = useQueryClient()
   const [accessError, setAccessError] = React.useState<AccessErrorInfo | null>(null)
 
-  const connectRepository = React.useCallback(
-    (repo: GitHubRepository, org: GitHubOrganization): { ok: boolean; connected?: ConnectedRepository } => {
-      // Проверка прав доступа (имитация 403 Forbidden до интеграции с ARCH-59)
-      if (!org.hasAccess || !repo.hasAccess) {
-        setAccessError({
-          title: 'Ошибка доступа к репозиторию',
-          description: `У приложения Archon GitHub App отсутствуют права на чтение "${repo.fullName}". Запросите разрешение read:repo у администратора организации "${org.login}".`,
-          targetName: repo.fullName,
-          code: 403,
-        })
-        return { ok: false }
-      }
+  const integrationQuery = useQuery({
+    queryKey: INTEGRATIONS_KEY,
+    queryFn: () => apiFetch<GitIntegrationStatus>('/api/integrations/github'),
+  })
 
-      setAccessError(null)
-      const created: ConnectedRepository = {
-        id: repo.id,
-        fullName: repo.fullName,
-        orgLogin: org.login,
-        visibility: repo.visibility,
-        language: repo.language,
-        status: 'analyzing',
-        connectedAt: new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }),
-        progress: 60,
-        stages: createInitialAnalysisStages(),
-      }
-
-      setConnectedRepos((prev) => {
-        const filtered = prev.filter((item) => item.id !== created.id)
-        return [created, ...filtered]
-      })
-
-      return { ok: true, connected: created }
+  const orgsQuery = useQuery({
+    queryKey: ORGS_KEY,
+    queryFn: async () => {
+      const list = await apiFetch<ApiOrganization[]>('/api/integrations/github/orgs')
+      return list.map<GitHubOrganization>((org) => ({
+        ...org,
+        letter: (org.login.trim()[0] || '?').toUpperCase(),
+      }))
     },
-    []
+  })
+
+  const isGitConnected = integrationQuery.data?.isConnected === true
+
+  const reposQuery = useQuery({
+    queryKey: REPOSITORIES_KEY,
+    enabled: isGitConnected,
+    queryFn: () => apiFetch<ApiRepository[]>('/api/repositories'),
+  })
+
+  const organizations = React.useMemo<GitHubOrganization[]>(
+    () => orgsQuery.data ?? [],
+    [orgsQuery.data]
   )
 
-  const disconnectRepository = React.useCallback((repoId: string) => {
-    setConnectedRepos((prev) => prev.filter((item) => item.id !== repoId))
-  }, [])
+  const repositories = React.useMemo<GitHubRepository[]>(() => {
+    const raw = reposQuery.data ?? []
+    return raw.map((repo) => {
+      const matchedOrg = organizations.find((o) => o.login === repo.org)
+      return {
+        id: repo.id,
+        orgId: matchedOrg?.id ?? repo.org,
+        org: repo.org,
+        name: repo.name,
+        fullName: repo.fullName,
+        url: repo.url,
+        defaultBranch: repo.defaultBranch,
+        visibility: repo.visibility,
+        language: repo.language,
+        hasAccess: repo.hasAccess ?? true,
+        isConnected: repo.isConnected,
+        syncStatus: repo.syncStatus,
+        lastAnalyzedCommit: repo.lastAnalyzedCommit,
+        lastAnalysisTime: repo.lastAnalysisTime,
+        serviceId: repo.serviceId,
+      }
+    })
+  }, [reposQuery.data, organizations])
 
-  const completeAnalysis = React.useCallback((repoId: string) => {
-    setConnectedRepos((prev) =>
-      prev.map((item) =>
-        item.id === repoId
-          ? {
-              ...item,
-              status: 'synced',
-              progress: 100,
-              stages: item.stages.map((st, idx) => ({
-                ...st,
-                status: 'done',
-                durationLabel: st.durationLabel && st.status === 'done' ? st.durationLabel : `${(idx + 1) * 7} с`,
-              })),
-            }
-          : item
-      )
-    )
+  const connectedRepos = React.useMemo(
+    () => repositories.filter((repo) => repo.isConnected),
+    [repositories]
+  )
+
+  const connectMutation = useMutation({
+    mutationFn: async (repo: GitHubRepository) => {
+      await apiFetch<ApiRepository>(`/api/repositories/${repo.id}/connect`, {
+        method: 'POST',
+      })
+
+      try {
+        await apiFetch<ApiRepository>(`/api/repositories/${repo.id}/analyze`, {
+          method: 'POST',
+        })
+      } catch (err) {
+        // Если фоновый анализ для этого репозитория уже запущен (409), переходим к его отслеживанию
+        if (!(err instanceof ApiError && err.status === 409)) {
+          throw err
+        }
+      }
+
+      return repo
+    },
+    onSuccess: async (repo) => {
+      setAccessError(null)
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: REPOSITORIES_KEY }),
+        queryClient.invalidateQueries({ queryKey: ['repository-analysis', repo.id] }),
+      ])
+    },
+  })
+
+  const startAnalysisMutation = useMutation({
+    mutationFn: async (repoId: string) => {
+      try {
+        await apiFetch<ApiRepository>(`/api/repositories/${repoId}/analyze`, {
+          method: 'POST',
+        })
+      } catch (err) {
+        if (!(err instanceof ApiError && err.status === 409)) {
+          throw err
+        }
+      }
+      return repoId
+    },
+    onSuccess: async (repoId) => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: REPOSITORIES_KEY }),
+        queryClient.invalidateQueries({ queryKey: ['repository-analysis', repoId] }),
+      ])
+    },
+  })
+
+  const disconnectMutation = useMutation({
+    mutationFn: (repoId: string) =>
+      apiFetch<ApiRepository>(`/api/repositories/${repoId}/disconnect`, {
+        method: 'POST',
+      }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: REPOSITORIES_KEY })
+    },
+  })
+
+  const connectRepository = React.useCallback(
+    async (
+      repo: GitHubRepository,
+      org: GitHubOrganization
+    ): Promise<{ ok: boolean; reason?: 'access_error' | 'error'; error?: unknown }> => {
+      if (!org.hasAccess) {
+        setAccessError({
+          title: 'Нет доступа к организации',
+          description: `У приложения Archon GitHub App отсутствуют права на доступ к организации «${org.login}». Запросите разрешение у администратора организации.`,
+          targetName: org.login,
+          code: 403,
+        })
+        return { ok: false, reason: 'access_error' }
+      }
+
+      try {
+        await connectMutation.mutateAsync(repo)
+        return { ok: true }
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 403) {
+          setAccessError({
+            title: 'Ошибка доступа к репозиторию',
+            description:
+              err.problem.detail ||
+              `У приложения Archon GitHub App отсутствуют права на чтение «${repo.fullName}».`,
+            targetName: repo.fullName,
+            code: 403,
+          })
+          return { ok: false, reason: 'access_error', error: err }
+        }
+        return { ok: false, reason: 'error', error: err }
+      }
+    },
+    [connectMutation]
+  )
+
+  const disconnectRepository = React.useCallback(
+    async (repoId: string) => {
+      await disconnectMutation.mutateAsync(repoId)
+    },
+    [disconnectMutation]
+  )
+
+  const retryAnalysis = React.useCallback(
+    async (repoId: string) => {
+      await startAnalysisMutation.mutateAsync(repoId)
+    },
+    [startAnalysisMutation]
+  )
+
+  const authorizeGithub = React.useCallback(() => {
+    window.location.assign('/api/integrations/github/authorize')
   }, [])
 
   const clearAccessError = React.useCallback(() => {
     setAccessError(null)
   }, [])
 
+  const isLoading =
+    integrationQuery.isLoading ||
+    orgsQuery.isLoading ||
+    (isGitConnected && reposQuery.isLoading)
+
+  const error =
+    integrationQuery.error ||
+    orgsQuery.error ||
+    (isGitConnected ? reposQuery.error : null)
+
+  const refetch = React.useCallback(async () => {
+    await integrationQuery.refetch()
+    await orgsQuery.refetch()
+    if (isGitConnected) {
+      await reposQuery.refetch()
+    }
+  }, [integrationQuery, orgsQuery, reposQuery, isGitConnected])
+
   return {
-    organizations: MOCK_ORGANIZATIONS,
-    repositories: MOCK_REPOSITORIES,
+    gitIntegration: integrationQuery.data,
+    organizations,
+    repositories,
     connectedRepos,
     accessError,
+    isLoading,
+    error,
+    isConnecting: connectMutation.isPending,
+    isDisconnectingId: disconnectMutation.isPending ? disconnectMutation.variables : null,
+    isRetryingId: startAnalysisMutation.isPending ? startAnalysisMutation.variables : null,
     setAccessError,
     clearAccessError,
+    authorizeGithub,
     connectRepository,
     disconnectRepository,
-    completeAnalysis,
+    retryAnalysis,
+    refetch,
   }
 }

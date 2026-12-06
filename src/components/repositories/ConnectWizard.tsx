@@ -17,6 +17,9 @@ interface ConnectWizardProps {
   analysisRepoName: string
   analysisProgress: number
   analysisStages: AnalysisStage[]
+  analysisStatus?: 'in_progress' | 'completed'
+  isConnecting?: boolean
+  connectError?: string | null
   onSelectOrg: (orgId: string) => void
   onSelectRepo: (repoId: string) => void
   onStepChange: (step: WizardStep) => void
@@ -59,6 +62,9 @@ export function ConnectWizard({
   analysisRepoName,
   analysisProgress,
   analysisStages,
+  analysisStatus = 'in_progress',
+  isConnecting = false,
+  connectError = null,
   onSelectOrg,
   onSelectRepo,
   onStepChange,
@@ -66,7 +72,11 @@ export function ConnectWizard({
   onCancel,
   onFinishToList,
 }: ConnectWizardProps) {
-  const [searchQuery, setSearchQuery] = React.useState("")
+  const [searchState, setSearchState] = React.useState<{ orgId: string; query: string }>({
+    orgId: selectedOrgId,
+    query: "",
+  })
+  const searchQuery = searchState.orgId === selectedOrgId ? searchState.query : ""
 
   const currentStepIndex = STEP_META.find((s) => s.id === step)?.index ?? 1
 
@@ -216,7 +226,7 @@ export function ConnectWizard({
               <input
                 type="text"
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+                onChange={(e) => setSearchState({ orgId: selectedOrgId, query: e.target.value })}
                 placeholder="Поиск репозитория"
                 className="w-full h-9 pl-8 pr-3 rounded-md bg-[#09090B] border border-[#27272A] text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-zinc-500 outline-none transition-colors"
               />
@@ -255,6 +265,17 @@ export function ConnectWizard({
                         >
                           {repo.visibility}
                         </span>
+                        {repo.isConnected && (
+                          <span
+                            className={`text-[10px] px-1.5 py-0.5 rounded border shrink-0 ${
+                              isSelected
+                                ? "border-white/30 text-white bg-white/15"
+                                : "border-emerald-500/30 text-emerald-400 bg-emerald-500/10"
+                            }`}
+                          >
+                            подключён
+                          </span>
+                        )}
                         {!repo.hasAccess && (
                           <span
                             className={`text-[10px] px-1.5 py-0.5 rounded border shrink-0 ${
@@ -280,21 +301,28 @@ export function ConnectWizard({
               )}
             </div>
 
+            {connectError && (
+              <div className="mt-4 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-300">
+                {connectError}
+              </div>
+            )}
+
             <div className="mt-5 flex items-center gap-2.5">
               <button
                 type="button"
+                disabled={isConnecting}
                 onClick={() => onStepChange("organization")}
-                className="h-8 px-3.5 rounded-md border border-[#27272A] text-xs text-zinc-300 hover:bg-zinc-800 transition-colors"
+                className="h-8 px-3.5 rounded-md border border-[#27272A] text-xs text-zinc-300 hover:bg-zinc-800 transition-colors disabled:opacity-50"
               >
                 Назад
               </button>
               <button
                 type="button"
-                disabled={!selectedRepoId}
+                disabled={!selectedRepoId || isConnecting}
                 onClick={onConnect}
                 className="h-8 px-4 rounded-md bg-[#F4F4F5] hover:bg-white text-zinc-950 text-xs font-medium transition-colors disabled:opacity-50"
               >
-                Подключить
+                {isConnecting ? "Подключение..." : "Подключить"}
               </button>
             </div>
           </div>
@@ -346,7 +374,9 @@ export function ConnectWizard({
             </div>
 
             <p className="text-xs text-[#A1A1AA] mb-4">
-              Можно закрыть страницу, анализ продолжится в фоне
+              {analysisStatus === "completed"
+                ? "Первичный анализ завершён — данные доступны в каталоге сервисов."
+                : "Можно закрыть страницу, анализ продолжится в фоне"}
             </p>
 
             <div className="flex items-center gap-2.5">
