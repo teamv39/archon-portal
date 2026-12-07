@@ -1,11 +1,12 @@
 import { NavLink } from "react-router-dom"
-import { Layers, Inbox, Network } from "lucide-react"
+import { Layers, Inbox, Network, FolderGit2 } from "lucide-react"
 import { useFindings } from "@/hooks/useFindings"
 
 const navItems = [
     { to: "/services", label: "Каталог сервисов", icon: Layers },
     { to: "/findings", label: "Инбокс находок", icon: Inbox },
     { to: "/architecture", label: "Архитектурная карта", icon: Network },
+    { to: "/repositories", label: "Репозитории", icon: FolderGit2 },
 ]
 
 export function Sidebar() {

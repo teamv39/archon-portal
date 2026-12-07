@@ -76,6 +76,11 @@ const start = async () => {
     .prop('CORE_SERVICE_URL', S.string().required().default('http://localhost:8080'))
     .prop('FRONTEND_URL', S.string().default('http://localhost:8080'))
     .prop('MOCK_MODE', S.boolean().default(true))
+    .prop('BACKEND_URL', S.string().default('http://localhost:3000'))
+    .prop('GITHUB_CLIENT_ID', S.string().default(''))
+    .prop('GITHUB_CLIENT_SECRET', S.string().default(''))
+    .prop('GITLAB_CLIENT_ID', S.string().default(''))
+    .prop('GITLAB_CLIENT_SECRET', S.string().default(''))
     .valueOf()
 
   const options = {
