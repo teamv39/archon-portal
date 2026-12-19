@@ -79,6 +79,10 @@ describe('Инбокс находок и действия ревью (InboxPage)
 
     expect(screen.getAllByText('FINDING-101').length).toBeGreaterThan(0)
     expect(screen.getByText('FINDING-102')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /billing-service/i })).toHaveAttribute(
+      'href',
+      '/services/billing-service'
+    )
     expect(screen.getByText('Заключение анализатора')).toBeInTheDocument()
     expect(screen.getByText('Обнаружен синхронный цикл вызовов.')).toBeInTheDocument()
   })

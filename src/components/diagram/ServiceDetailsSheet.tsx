@@ -197,6 +197,14 @@ export function ServiceDetailsSheet({
               ) : (
                 <p className="text-[11px] text-zinc-300">Требуется ручное подтверждение факта связи.</p>
               )}
+              <Button
+                asChild
+                variant="outline"
+                size="sm"
+                className="w-full h-8 text-xs border-amber-500/40 text-amber-200 hover:bg-amber-500/20"
+              >
+                <Link to="/findings">Перейти к разбору в Инбоксе</Link>
+              </Button>
             </div>
           )}
 

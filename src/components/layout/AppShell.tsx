@@ -4,6 +4,11 @@ import { Header } from "./Header"
 import { DevDesignPanel } from "@/components/dev/DevDesignPanel"
 
 export function AppShell() {
+    const showDevPanel =
+        import.meta.env.DEV &&
+        typeof window !== "undefined" &&
+        window.localStorage.getItem("archon_dev_panel") === "1"
+
     return (
         <div className="flex h-screen bg-background text-foreground overflow-hidden">
             <Sidebar />
@@ -18,7 +23,7 @@ export function AppShell() {
                     </div>
                 </main>
             </div>
-            <DevDesignPanel />
+            {showDevPanel && <DevDesignPanel />}
         </div>
     )
 }
