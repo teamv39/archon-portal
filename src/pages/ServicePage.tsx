@@ -264,9 +264,9 @@ export function ServicesPage() {
               <span className="text-emerald-600 dark:text-emerald-400 font-medium">Актуально:</span>
               <span className="font-semibold text-emerald-600 dark:text-emerald-400">{stats.inSync}</span>
             </div>
-            <div className="px-3 py-1.5 rounded-lg border border-destructive/20 bg-destructive/5 text-xs flex items-center gap-2 shadow-sm">
-              <span className="text-destructive font-medium">Дрейф:</span>
-              <span className="font-semibold text-destructive">{stats.drift}</span>
+            <div className="px-3 py-1.5 rounded-lg border border-rose-500/30 bg-rose-500/10 text-xs flex items-center gap-2 shadow-sm">
+              <span className="text-rose-600 dark:text-rose-400 font-medium">Дрейф:</span>
+              <span className="font-semibold text-rose-600 dark:text-rose-400">{stats.drift}</span>
             </div>
           </div>
         )}

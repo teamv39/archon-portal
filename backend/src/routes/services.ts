@@ -1,11 +1,17 @@
 import type { FastifyInstance, FastifyPluginAsync } from 'fastify'
 import { readJsonFixture } from '../utils/dataFile.js'
-import type { Service, Contract, MockDataset, MockServiceDetails } from '../types/api.js'
+import type { Service, Contract, MockDataset, MockServiceDetails, Finding } from '../types/api.js'
 import { CoreServiceError } from '../utils/errors.js'
 
 function getServices(): Service[] {
   const data = readJsonFixture<MockDataset>('mock_mcp_data.json')
   const details = readJsonFixture<MockServiceDetails>('mock_service_details.json')
+  const findings = readJsonFixture<Finding[]>('mock_findings.json')
+  const activeDriftServiceIds = new Set(
+    findings
+      .filter((f) => f.status === 'NEW' || f.status === 'CONFIRMED')
+      .map((f) => f.serviceId)
+  )
 
   return data.services.map((s) => {
     const baseContracts: Contract[] = Object.values(data.contracts)
@@ -19,7 +25,8 @@ function getServices(): Service[] {
 
     const contracts = [...baseContracts, ...extraContracts]
     const endpoints = contracts.map((c) => `${c.method} ${c.endpoint}`)
-    const isDrift = s.outgoing_calls.some((c) => c.is_defect_cycle)
+    const isDrift =
+      s.outgoing_calls.some((c) => c.is_defect_cycle) || activeDriftServiceIds.has(s.id)
 
     return {
       id: s.id,

@@ -1,4 +1,5 @@
 import * as React from "react"
+import { useSearchParams } from "react-router-dom"
 import {
   ReactFlow,
   Background,
@@ -74,10 +75,13 @@ function isExpandedSystemNode(node: DiagramNode, allNodes: DiagramNode[]): boole
 }
 
 export function ArchitecturePage() {
+  const [searchParams] = useSearchParams()
+  const initialServiceId = searchParams.get("serviceId") ?? ""
+
   const [viewLevel, setViewLevel] = React.useState<C4ViewLevel>("container")
   const { data: diagramData, isLoading, isError, error, refetch } = useDiagram(viewLevel)
 
-  const [searchQuery, setSearchQuery] = React.useState("")
+  const [searchQuery, setSearchQuery] = React.useState(initialServiceId)
   const [selectedNodeId, setSelectedNodeId] = React.useState<string | null>(null)
   const [selectedEdgeId, setSelectedEdgeId] = React.useState<string | null>(null)
   const [isSheetOpen, setIsSheetOpen] = React.useState(false)
@@ -317,43 +321,43 @@ export function ArchitecturePage() {
             )}
           </div>
           <p className="text-sm text-zinc-400 mt-0.5">
-            Граф Canvas v1.0 с автоматической раскладкой ELK, ghost-связями и маркерами проверки.
+            Интерактивная схема сервисов, зависимостей и расхождений между кодом и документацией.
           </p>
         </div>
 
         {/* C4 View Level Navigation Buttons */}
-        <div className="inline-flex rounded-lg border border-zinc-800 bg-zinc-900 p-1 text-xs shadow-sm">
+        <div className="inline-flex shrink-0 rounded-lg border border-zinc-800 bg-zinc-900 p-1 text-xs shadow-sm">
           <button
             type="button"
             onClick={() => handleSelectLevel("context")}
-            className={`px-3 py-1.5 rounded-md font-medium transition-all flex items-center gap-1.5 ${
+            className={`px-3 py-1.5 rounded-md font-medium transition-all flex items-center gap-1.5 whitespace-nowrap ${
               viewLevel === "context"
                 ? "bg-indigo-600 text-white shadow"
                 : "text-zinc-400 hover:text-zinc-200"
             }`}
           >
-            <Globe className="h-3.5 w-3.5" />
+            <Globe className="h-3.5 w-3.5 shrink-0" />
             1. System Context
           </button>
           <button
             type="button"
             onClick={() => handleSelectLevel("container")}
-            className={`px-3 py-1.5 rounded-md font-medium transition-all flex items-center gap-1.5 ${
+            className={`px-3 py-1.5 rounded-md font-medium transition-all flex items-center gap-1.5 whitespace-nowrap ${
               viewLevel === "container"
                 ? "bg-indigo-600 text-white shadow"
                 : "text-zinc-400 hover:text-zinc-200"
             }`}
           >
-            <Box className="h-3.5 w-3.5" />
+            <Box className="h-3.5 w-3.5 shrink-0" />
             2. Containers
           </button>
           <button
             type="button"
             disabled
             title="Уровень Component появится в версии контракта v1.1"
-            className="px-3 py-1.5 rounded-md font-medium flex items-center gap-1.5 text-zinc-500 opacity-60 cursor-not-allowed"
+            className="px-3 py-1.5 rounded-md font-medium flex items-center gap-1.5 whitespace-nowrap text-zinc-500 opacity-60 cursor-not-allowed"
           >
-            <Layers className="h-3.5 w-3.5" />
+            <Layers className="h-3.5 w-3.5 shrink-0" />
             <span>3. Components</span>
             <span className="text-[9px] font-mono px-1 py-0.2 rounded bg-zinc-800 text-zinc-400">v1.1</span>
           </button>
@@ -463,7 +467,7 @@ export function ArchitecturePage() {
 
           <Controls
             position="bottom-left"
-            className="!bg-zinc-900 !border-zinc-800 !rounded-lg !shadow-lg [&>button]:!border-zinc-800 [&>button]:!text-zinc-300 [&>button]:hover:!bg-zinc-800"
+            className="!bg-zinc-900 !border-zinc-800 !rounded-lg !shadow-lg [&>button]:!bg-zinc-900 [&>button]:!border-zinc-800 [&>button]:!text-zinc-300 [&>button]:!fill-zinc-300 [&>button]:hover:!bg-zinc-800"
             showInteractive={false}
           />
 

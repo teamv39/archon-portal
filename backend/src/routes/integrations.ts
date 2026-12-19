@@ -54,7 +54,7 @@ export const integrationRoutes: FastifyPluginAsync = async (fastify) => {
     fastify.get<{ Params: { provider: OAuthProvider } }>('/integrations/:provider/authorize', async (req, reply) => {
         if (fastify.config.MOCK_MODE) {
             mockStorage.setGitConnected(true)
-            return reply.redirect(`${fastify.config.FRONTEND_URL}/onboarding?step=repositories`)
+            return reply.redirect(`${fastify.config.FRONTEND_URL}/onboarding?step=organization`)
         }
 
         const { provider } = req.params

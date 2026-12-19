@@ -40,7 +40,10 @@ function formatAnalysisTime(iso?: string): string | null {
 
 export function ConnectRepositoryPage() {
   const [searchParams, setSearchParams] = useSearchParams()
-  const isOnboardingReturn = searchParams.get("step") === "repositories"
+  const stepParam = searchParams.get("step")
+  const isOnboardingOrg = stepParam === "organization"
+  const isOnboardingReturn = stepParam === "repositories"
+  const isOnboardingWizard = isOnboardingOrg || isOnboardingReturn
 
   const {
     gitIntegration,
@@ -76,7 +79,7 @@ export function ConnectRepositoryPage() {
     screenOverride ??
     (!isGitConnected
       ? "empty"
-      : isOnboardingReturn
+      : isOnboardingWizard
       ? "wizard"
       : connectedRepos.length > 0
       ? "connected"
@@ -108,10 +111,10 @@ export function ConnectRepositoryPage() {
   )
 
   const clearOnboardingParam = React.useCallback(() => {
-    if (isOnboardingReturn) {
+    if (isOnboardingWizard) {
       setSearchParams({}, { replace: true })
     }
-  }, [isOnboardingReturn, setSearchParams])
+  }, [isOnboardingWizard, setSearchParams])
 
   const handleSelectOrg = (orgId: string) => {
     setManualOrgId(orgId)
@@ -309,14 +312,25 @@ export function ConnectRepositoryPage() {
       {screenState === "empty" && (
         <div className="max-w-2xl mx-auto pt-8">
           {!isGitConnected ? (
-            <EmptyState
-              icon={FolderGit2}
-              title="Подключите аккаунт GitHub"
-              description="Чтобы выбрать организацию и подключить репозитории для анализа, авторизуйте интеграцию с GitHub."
-              actionLabel="Подключить GitHub"
-              actionIcon={Plus}
-              onAction={authorizeGithub}
-            />
+            <div className="space-y-3">
+              <EmptyState
+                icon={FolderGit2}
+                title="Подключите аккаунт GitHub"
+                description="Чтобы выбрать организацию и подключить репозитории для анализа, авторизуйте интеграцию с GitHub."
+                actionLabel="Подключить GitHub"
+                actionIcon={Plus}
+                onAction={authorizeGithub}
+              />
+              <p className="text-center text-xs text-zinc-500">
+                Или{" "}
+                <Link
+                  to="/services"
+                  className="text-indigo-400 hover:text-indigo-300 underline underline-offset-4 transition-colors"
+                >
+                  посмотрите демонстрационный каталог сервисов →
+                </Link>
+              </p>
+            </div>
           ) : (
             <EmptyState
               icon={FolderGit2}

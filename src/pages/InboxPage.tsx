@@ -228,7 +228,7 @@ export function InboxPage() {
               }`}
             >
               <AlertOctagon className="h-3 w-3" />
-              <span>В работе:</span>
+              <span>Подтверждено:</span>
               <span className="font-semibold">{stats.confirmedCount}</span>
             </button>
 

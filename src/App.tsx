@@ -1,4 +1,5 @@
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom"
+import { useQuery } from "@tanstack/react-query"
 import { AuthProvider } from "@/context/AuthContext"
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute"
 import { AppShell } from "@/components/layout/AppShell"
@@ -8,6 +9,25 @@ import { ServicePassportPage } from "@/pages/ServicePassportPage"
 import { InboxPage } from "@/pages/InboxPage"
 import { ArchitecturePage } from "@/pages/ArchitecturePage"
 import { ConnectRepositoryPage } from "@/pages/ConnectRepositoryPage"
+import { apiFetch } from "@/lib/api-client"
+import type { GitIntegrationStatus } from "@/types/repository"
+
+function HomeRedirect() {
+  const { data, isLoading } = useQuery({
+    queryKey: ["integrations", "github"],
+    queryFn: () => apiFetch<GitIntegrationStatus>("/api/integrations/github"),
+  })
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center py-24">
+        <div className="h-6 w-6 animate-spin rounded-full border-2 border-indigo-500 border-t-transparent" />
+      </div>
+    )
+  }
+
+  return <Navigate to={data?.isConnected ? "/services" : "/repositories"} replace />
+}
 
 export function App() {
   return (
@@ -20,7 +40,7 @@ export function App() {
           {/* Защищенные экраны платформы */}
           <Route element={<ProtectedRoute />}>
             <Route element={<AppShell />}>
-              <Route path="/" element={<Navigate to="/services" replace />} />
+              <Route path="/" element={<HomeRedirect />} />
               <Route path="/services" element={<ServicesPage />} />
               <Route path="/services/:id" element={<ServicePassportPage />} />
               <Route path="/findings" element={<InboxPage />} />
@@ -31,7 +51,7 @@ export function App() {
           </Route>
 
           {/* Fallback для неизвестных маршрутов */}
-          <Route path="*" element={<Navigate to="/services" replace />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </AuthProvider>
     </BrowserRouter>
