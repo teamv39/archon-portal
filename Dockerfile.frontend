@@ -6,6 +6,7 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm ci
 COPY . .
+ARG VITE_READ_ONLY=false
 RUN npm run build
 
 # ==========================================

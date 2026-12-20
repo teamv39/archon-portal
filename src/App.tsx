@@ -40,7 +40,7 @@ export function App() {
           {/* Защищенные экраны платформы */}
           <Route element={<ProtectedRoute />}>
             <Route element={<AppShell />}>
-              <Route path="/" element={<HomeRedirect />} />
+              <Route path="/" element={import.meta.env.VITE_READ_ONLY === "true" ? <Navigate to="/services" replace /> : <HomeRedirect />} />
               <Route path="/services" element={<ServicesPage />} />
               <Route path="/services/:id" element={<ServicePassportPage />} />
               <Route path="/findings" element={<InboxPage />} />

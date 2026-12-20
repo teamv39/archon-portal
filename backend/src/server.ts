@@ -149,7 +149,7 @@ const start = async () => {
   }, { prefix: '/api' })
 
   try {
-    await fastify.listen({ port: 5000, host: '0.0.0.0' })
+    await fastify.listen({ port: Number(process.env.PORT ?? 5000), host: process.env.BFF_HOST ?? '0.0.0.0' })
   } catch (err) {
     fastify.log.error(err)
     process.exit(1)

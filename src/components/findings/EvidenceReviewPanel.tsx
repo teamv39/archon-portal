@@ -133,7 +133,7 @@ export function EvidenceReviewPanel({
           <div className="flex items-center justify-between text-xs font-semibold text-zinc-300 uppercase tracking-wider">
             <span>Доказательства расхождения (Evidence)</span>
             <span className="text-zinc-500 font-normal normal-case">
-              Документация vs Код (AST)
+              Markdown и OpenAPI
             </span>
           </div>
 
@@ -150,7 +150,7 @@ export function EvidenceReviewPanel({
                 {evidence.docFile && (
                   <div
                     title={evidence.docFile}
-                    className="font-mono text-[13px] text-zinc-400 bg-zinc-800/90 px-2 py-0.5 rounded border border-zinc-700/80 truncate"
+                    className="font-mono text-[13px] text-zinc-400 bg-zinc-800/90 px-2 py-0.5 rounded border border-zinc-700/80 break-all"
                   >
                     {evidence.docFile}
                   </div>
@@ -175,7 +175,7 @@ export function EvidenceReviewPanel({
                   <div className="flex items-center gap-1.5 min-w-0">
                     <Code2 className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
                     <span className="text-xs font-semibold text-zinc-200 truncate">
-                      Код (AST)
+                      OpenAPI
                     </span>
                   </div>
                   {evidence.codeLines && (
@@ -187,7 +187,7 @@ export function EvidenceReviewPanel({
                 {evidence.codeFile && (
                   <div
                     title={evidence.codeFile}
-                    className="font-mono text-[13px] text-zinc-400 bg-zinc-800/90 px-2 py-0.5 rounded border border-zinc-700/80 truncate"
+                    className="font-mono text-[13px] text-zinc-400 bg-zinc-800/90 px-2 py-0.5 rounded border border-zinc-700/80 break-all"
                   >
                     {evidence.codeFile}
                   </div>
@@ -222,7 +222,9 @@ export function EvidenceReviewPanel({
         </div>
       </div>
 
-      {/* Human-in-the-Loop Action Bar */}
+      {import.meta.env.VITE_READ_ONLY === "true" ? (
+        <p className="p-4 text-xs text-zinc-400">Только просмотр. Исправьте источник и повторите анализ.</p>
+      ) : (
       <div className="px-5 py-3.5 border-t border-zinc-800 bg-zinc-900/90 flex flex-wrap items-center justify-between gap-3">
         <div className="text-xs text-zinc-400">
           Принятие решения (Human-in-the-Loop)
@@ -262,6 +264,7 @@ export function EvidenceReviewPanel({
           </Button>
         </div>
       </div>
+      )}
     </div>
   )
 }

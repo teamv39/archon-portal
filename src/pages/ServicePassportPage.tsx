@@ -1,6 +1,6 @@
 import { EmptyState } from "@/components/ui/empty-state"
 import { useParams, useNavigate, Link } from "react-router-dom"
-import { useService } from "@/hooks/useService"
+import { useService, useServices } from "@/hooks/useService"
 import { useFindings } from "@/hooks/useFindings"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -46,6 +46,7 @@ export function ServicePassportPage() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
   const { data: service, isLoading, isError, error, refetch } = useService(id)
+  const { data: services } = useServices()
   const { data: allFindings = [] } = useFindings({ serviceId: id })
 
   if (isLoading) {
@@ -110,9 +111,7 @@ export function ServicePassportPage() {
               </Badge>
             )}
 
-            <Badge className={DesignTokens.badges.tier}>
-              Tier-{service.tier ?? 1}
-            </Badge>
+            {service.tier != null && <Badge className={DesignTokens.badges.tier}>Tier-{service.tier}</Badge>}
 
             <span className={DesignTokens.badges.teamTag}>
               @{service.owner ? service.owner.toLowerCase() : "payments"}
@@ -192,7 +191,7 @@ export function ServicePassportPage() {
             <div className={DesignTokens.metrics.card} style={{ padding: "var(--passport-metric-padding, 1rem)" }}>
               <span className={DesignTokens.metrics.label}>Входящие потребители</span>
               <div className={DesignTokens.metrics.value} style={{ fontSize: "var(--passport-metric-value-size, 1.5rem)" }}>
-                3 сервиса
+                {services?.filter(s => s.outgoingCalls?.some(call => call.target === id)).length ?? "…"}
               </div>
               <span className={DesignTokens.metrics.subtext}>вызывают этот сервис</span>
             </div>
@@ -200,17 +199,17 @@ export function ServicePassportPage() {
             <div className={DesignTokens.metrics.card} style={{ padding: "var(--passport-metric-padding, 1rem)" }}>
               <span className={DesignTokens.metrics.label}>Исходящие зависимости</span>
               <div className={DesignTokens.metrics.value} style={{ fontSize: "var(--passport-metric-value-size, 1.5rem)" }}>
-                {outgoingCalls.length} сервисов{databases.length > 0 ? `, ${databases.length} БД` : ""}
+                {service.dependenciesCount}{databases.length > 0 ? `, ${databases.length} БД` : ""}
               </div>
               <span className={DesignTokens.metrics.subtext}>вызывает этот сервис</span>
             </div>
 
             <div className={DesignTokens.metrics.card} style={{ padding: "var(--passport-metric-padding, 1rem)" }}>
-              <span className={DesignTokens.metrics.label}>Первое появление</span>
+              <span className={DesignTokens.metrics.label}>Расхождения</span>
               <div className={DesignTokens.metrics.valueMono} style={{ fontSize: "var(--passport-metric-value-size, 1.5rem)" }}>
-                03.03.2026
+                {activeFindings.length}
               </div>
-              <span className={DesignTokens.metrics.subtext}>дата в графе знаний</span>
+              <span className={DesignTokens.metrics.subtext}>открытые находки</span>
             </div>
           </div>
 
@@ -234,7 +233,7 @@ export function ServicePassportPage() {
                     Обнаружено расхождение документации и кода
                   </h4>
                   <p className={DesignTokens.description.alertText}>
-                    Найдено расхождений: {activeFindings.length || 2}. Откройте инбокс, чтобы сверить документацию с кодом и принять решение.
+                    Найдено расхождений: {activeFindings.length}. Откройте инбокс и проверьте источники.
                   </p>
                 </div>
               </div>
@@ -291,7 +290,7 @@ export function ServicePassportPage() {
             <div>
               <h3 className="text-base font-semibold text-zinc-100">Исходящие вызовы и зависимости</h3>
               <p className="text-xs text-zinc-400 mt-0.5">
-                Сетевые взаимодействия, зафиксированные в AST и манифестах архитектуры
+                Исходящие вызовы из графа зависимостей
               </p>
             </div>
 

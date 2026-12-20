@@ -38,6 +38,7 @@ function resolvePassportSlug(node: DiagramNode): string | null {
   if (node.data.role === "container" && node.parentId?.startsWith("product:")) {
     return node.parentId.replace(/^product:/, "")
   }
+  if (node.data.role === "container" && !node.parentId) return node.id.replace(/^container:/, "")
   if (node.data.role === "product") {
     return node.id.replace(/^product:/, "")
   }

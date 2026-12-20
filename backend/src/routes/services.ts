@@ -1,4 +1,4 @@
-import type { FastifyInstance, FastifyPluginAsync } from 'fastify'
+import type { FastifyPluginAsync } from 'fastify'
 import { readJsonFixture } from '../utils/dataFile.js'
 import type { Service, Contract, MockDataset, MockServiceDetails, Finding } from '../types/api.js'
 import { CoreServiceError } from '../utils/errors.js'
@@ -48,33 +48,6 @@ function getServices(): Service[] {
   })
 }
 
-async function getAggregatedService(
-  fastify: FastifyInstance,
-  id: string
-): Promise<Service | null> {
-  const [coreService, findings] = await Promise.all([
-    fastify.coreClient.getServiceById(id),
-    fastify.coreClient.getFindings({ serviceId: id }),
-  ])
-  if (!coreService) {
-    return null
-  }
-  const details = readJsonFixture<MockServiceDetails>('mock_service_details.json') // MOCK
-  const hasCriticalFindings = (findings ?? []).some(
-    (f) => f.severity === 'CRITICAL' && f.status !== 'RISK_ACCEPTED'
-  )
-  return {
-    ...coreService,
-    driftStatus: hasCriticalFindings ? 'drift_detected' : 'in_sync',
-    databases: details.databases[id] ?? [],
-    brokerTopics: details.brokerTopics[id] ?? [],
-    contracts: (details.additionalContracts[id] ?? []).map((c) => ({
-      service: id,
-      ...c,
-    })),
-  }
-}
-
 export const servicesRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get('/services', async () => {
     if (fastify.config.MOCK_MODE) {
@@ -98,7 +71,7 @@ export const servicesRoutes: FastifyPluginAsync = async (fastify) => {
       return service
     }
 
-    const service = await getAggregatedService(fastify, id)
+    const service = await fastify.coreClient.getServiceById(id)
     if (!service) {
       throw new CoreServiceError(404, `Сервис ${id} не найден`, 'Not Found')
     }
