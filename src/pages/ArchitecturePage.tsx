@@ -185,8 +185,25 @@ export function ArchitecturePage() {
   const activePositions = React.useMemo(() => {
     if (viewLevel === "context") return CONTEXT_POSITIONS
     if (viewLevel === "component") return COMPONENT_POSITIONS
+    if (import.meta.env.VITE_READ_ONLY === "true") {
+      const remaining = new Set(activeNodesData.map(node => node.id))
+      const positions: Record<string, {x: number; y: number}> = {}
+      let column = 0
+      while (remaining.size) {
+        const roots = [...remaining].filter(id =>
+          !activeEdgesData.some(edge => edge.target === id && remaining.has(edge.source)))
+        // Break a cycle deterministically so every service still gets a position.
+        if (!roots.length) roots.push([...remaining].sort()[0])
+        roots.forEach((id, row) => {
+          positions[id] = {x: column * 420, y: row * 180}
+          remaining.delete(id)
+        })
+        column++
+      }
+      return positions
+    }
     return CONTAINER_POSITIONS
-  }, [viewLevel])
+  }, [viewLevel, activeNodesData, activeEdgesData])
 
   // Convert to ReactFlow Nodes
   const initialNodes: Node[] = React.useMemo(() => {
@@ -223,8 +240,9 @@ export function ArchitecturePage() {
       const isRelatedToSelected =
         Boolean(selectedNodeId) && (edge.source === selectedNodeId || edge.target === selectedNodeId)
 
-      const route =
-        viewLevel === "container"
+      const route = import.meta.env.VITE_READ_ONLY === "true"
+        ? { sourceHandle: "right", targetHandle: "left" }
+        : viewLevel === "container"
           ? CONTAINER_EDGE_ROUTES[`${edge.source}->${edge.target}`]
           : viewLevel === "component"
           ? COMPONENT_EDGE_ROUTES[`${edge.source}->${edge.target}`]
@@ -251,7 +269,7 @@ export function ArchitecturePage() {
             ? "#f43f5e"
             : isRelatedToSelected
             ? "#6366f1"
-            : "#52525b",
+            : "#a1a1aa",
           strokeWidth: edge.isDrift ? 2.5 : isRelatedToSelected ? 2 : 1.5,
           strokeDasharray: edge.isDrift ? "5 5" : undefined,
         },
@@ -266,7 +284,7 @@ export function ArchitecturePage() {
         labelBgPadding: [8, 5] as [number, number],
         markerEnd: {
           type: MarkerType.ArrowClosed,
-          color: edge.isDrift ? "#f43f5e" : isRelatedToSelected ? "#6366f1" : "#52525b",
+          color: edge.isDrift ? "#f43f5e" : isRelatedToSelected ? "#6366f1" : "#a1a1aa",
           width: 14,
           height: 14,
         },
@@ -317,12 +335,13 @@ export function ArchitecturePage() {
             Интерактивная архитектурная карта
           </h1>
           <p className="text-sm text-zinc-400 mt-0.5">
-            Граф архитектурных сервисов, зависимостей и контроль дефектов дрейфа в реальном времени.
+            Стрелка ведёт от потребителя к сервису, который он вызывает.
           </p>
         </div>
 
         {/* C4 View Level Navigation Buttons */}
         <div className="inline-flex rounded-lg border border-zinc-800 bg-zinc-900 p-1 text-xs shadow-sm">
+          {import.meta.env.VITE_READ_ONLY !== "true" && (
           <button
             onClick={() => {
               setViewLevel("context")
@@ -337,6 +356,7 @@ export function ArchitecturePage() {
             <Globe className="h-3.5 w-3.5" />
             1. System Context
           </button>
+          )}
           <button
             onClick={() => {
               setViewLevel("container")
@@ -351,6 +371,7 @@ export function ArchitecturePage() {
             <Box className="h-3.5 w-3.5" />
             2. Containers (Сервисы)
           </button>
+          {import.meta.env.VITE_READ_ONLY !== "true" && (
           <button
             onClick={() => {
               setViewLevel("component")
@@ -365,6 +386,7 @@ export function ArchitecturePage() {
             <Layers className="h-3.5 w-3.5" />
             3. Components
           </button>
+          )}
         </div>
       </div>
 
@@ -391,11 +413,11 @@ export function ArchitecturePage() {
             </span>
             <span className="flex items-center gap-1.5">
               <span className="h-2.5 w-2.5 rounded-full bg-rose-500 animate-pulse" />
-              Дрейф (аномалия)
+              Расхождение
             </span>
             <span className="flex items-center gap-1.5">
               <span className="w-4 h-0.5 border-b-2 border-dashed border-rose-500" />
-              Запрещенная связь
+              Вызов сервиса с расхождением
             </span>
           </div>
 

@@ -18,7 +18,7 @@ export function AppShell() {
                     </div>
                 </main>
             </div>
-            <DevDesignPanel />
+            {import.meta.env.VITE_READ_ONLY !== "true" && <DevDesignPanel />}
         </div>
     )
 }

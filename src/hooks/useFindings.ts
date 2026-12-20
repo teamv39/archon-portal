@@ -33,6 +33,7 @@ async function fetchFindings(params?: {
 
   const url = `/api/findings${query.toString() ? `?${query.toString()}` : ''}`
   const list = await apiFetch<Finding[]>(url)
+  if (import.meta.env.VITE_READ_ONLY === 'true') return list
   const overrides = getLocalOverrides()
 
   return list

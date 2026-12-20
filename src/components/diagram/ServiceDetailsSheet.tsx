@@ -116,7 +116,7 @@ export function ServiceDetailsSheet({
               <span>Зафиксированы архитектурные аномалии</span>
             </div>
             <p className="text-zinc-300 text-[11px] leading-relaxed">
-              Сервис имеет несогласованные синхронные вызовы или обращения к чужой базе данных.
+              Откройте находки, чтобы сверить операции API с документацией.
             </p>
             <Button
               asChild

@@ -187,7 +187,7 @@ export function InboxPage() {
             Инбокс находок
           </h1>
           <p className="text-sm text-zinc-400 mt-0.5">
-            Верификация архитектурных аномалий, дрейфа и принятие решений (Human-in-the-Loop)
+            Сравнение операций OpenAPI с упоминаниями в документации
           </p>
         </div>
 
@@ -321,7 +321,7 @@ export function InboxPage() {
                 title={!isFiltered ? "Расхождений не обнаружено" : "Находки не найдены"}
                 description={
                   !isFiltered
-                    ? "Архитектурная документация на 100% синхронизирована с кодом."
+                    ? "В последнем снимке нет расхождений между списками операций."
                     : "По заданным фильтрам нет подходящих расхождений."
                 }
                 actionLabel={isFiltered ? "Сбросить фильтры" : undefined}
@@ -346,7 +346,7 @@ export function InboxPage() {
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
                         <span className="font-mono text-xs font-semibold text-zinc-200">
-                          {finding.id}
+                          {finding.id.slice(0, 8)}
                         </span>
                         <span className="font-mono text-[13px] text-indigo-400 bg-indigo-500/10 px-2 py-0.5 rounded border border-indigo-500/20">
                           {finding.serviceId}
