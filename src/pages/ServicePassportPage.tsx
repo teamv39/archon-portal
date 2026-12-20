@@ -102,12 +102,12 @@ export function ServicePassportPage() {
             {isDriftDetected ? (
               <Badge className={DesignTokens.badges.drift}>
                 <span className={DesignTokens.badges.dotDrift} />
-                Drift Detected
+                Обнаружен дрейф
               </Badge>
             ) : (
               <Badge className={DesignTokens.badges.sync}>
                 <span className={DesignTokens.badges.dotSync} />
-                In Sync
+                Актуально
               </Badge>
             )}
 
@@ -148,7 +148,7 @@ export function ServicePassportPage() {
             asChild
             className={DesignTokens.hero.actionButton}
           >
-            <Link to="/architecture">
+            <Link to={`/architecture?serviceId=${encodeURIComponent(service.id)}`}>
               <Network className={DesignTokens.hero.actionIconLeft} />
               C4 Карта
             </Link>
@@ -265,7 +265,7 @@ export function ServicePassportPage() {
                   >
                     <div className={DesignTokens.findings.leftCol}>
                       <FindingSeverityBadge severity={finding.severity} />
-                      <span className={DesignTokens.findings.id}>{finding.id.slice(0, 8)}</span>
+                      <span className={DesignTokens.findings.id}>{finding.id}</span>
                       <span className={DesignTokens.findings.title}>{finding.title}</span>
                     </div>
                     <span className={DesignTokens.findings.timeAgo}>

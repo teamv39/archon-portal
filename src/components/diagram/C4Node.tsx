@@ -6,58 +6,78 @@ import {
   Radio,
   CheckCircle2,
   AlertTriangle,
-  Layers,
+  HelpCircle,
   Globe,
+  ExternalLink,
 } from "lucide-react"
-import type { DiagramNodeType, DriftStatus } from "@/types/diagram"
+import type { DiagramNodeData, DiagramNodeType } from "@/types/diagram"
 import { DesignTokens } from "@/config/designTokens"
 
-export interface C4NodeData {
-  title: string
-  type: DiagramNodeType | "system" | "component"
-  tier?: number
-  driftStatus?: DriftStatus
-  description?: string
+export interface C4NodeViewData extends DiagramNodeData {
+  entityId: string
+  nodeType: DiagramNodeType
   incomingCount?: number
   outgoingCount?: number
 }
 
 function C4NodeComponent({ data, selected }: NodeProps) {
-  const nodeData = data as unknown as C4NodeData
-  const { title, type, tier, driftStatus } = nodeData
+  const nodeData = data as unknown as C4NodeViewData
+  const {
+    entityId,
+    nodeType,
+    title,
+    role,
+    kind,
+    scope,
+    technology,
+    owner,
+    status,
+    driftCount,
+    needsReview,
+    reviewReasons,
+    incomingCount,
+    outgoingCount,
+  } = nodeData
 
-  const isDrift = driftStatus === "drift_detected"
-  const isSync = driftStatus === "in_sync"
+  const isDrift = status === "drift_detected" || driftCount > 0
+  const isExternal = role === "external"
 
   const getNodeIcon = () => {
-    switch (type) {
-      case "database":
-        return <Database className={`h-4 w-4 ${DesignTokens.c4.typeColors.database}`} />
-      case "queue":
-        return <Radio className={`h-4 w-4 ${DesignTokens.c4.typeColors.queue}`} />
-      case "system":
-        return <Globe className={`h-4 w-4 ${DesignTokens.c4.typeColors.system}`} />
-      case "component":
-        return <Layers className={`h-4 w-4 ${DesignTokens.c4.typeColors.component}`} />
-      case "service":
-      default:
-        return <Server className={`h-4 w-4 ${DesignTokens.c4.typeColors.service}`} />
+    if (nodeType === "database" || kind === "database" || kind === "cache" || kind === "storage") {
+      return <Database className={`h-4 w-4 ${DesignTokens.c4.typeColors.database}`} />
     }
+    if (nodeType === "queue" || kind === "queue") {
+      return <Radio className={`h-4 w-4 ${DesignTokens.c4.typeColors.queue}`} />
+    }
+    if (nodeType === "system") {
+      return isExternal ? (
+        <ExternalLink className="h-4 w-4 text-zinc-400" />
+      ) : (
+        <Globe className={`h-4 w-4 ${DesignTokens.c4.typeColors.system}`} />
+      )
+    }
+    return <Server className={`h-4 w-4 ${DesignTokens.c4.typeColors.service}`} />
   }
 
   const getTypeLabel = () => {
-    switch (type) {
+    if (role === "product") return "Продукт"
+    if (role === "external") {
+      return scope === "external" ? "Внешний клиент" : "Смежная система"
+    }
+    switch (kind || nodeType) {
       case "database":
         return "База данных"
+      case "cache":
+        return "Кэш"
+      case "storage":
+        return "Хранилище"
       case "queue":
-        return "Очередь сообщений"
-      case "system":
-        return "Системный контекст"
-      case "component":
-        return "Компонент"
+        return "Очередь / Топик"
+      case "job":
+        return "Фоновая задача"
       case "service":
       default:
-        return "Микросервис"
+        return "Контейнер"
     }
   }
 
@@ -65,114 +85,85 @@ function C4NodeComponent({ data, selected }: NodeProps) {
     ? DesignTokens.c4.node.selected
     : isDrift
     ? DesignTokens.c4.node.drift
-    : isSync
+    : needsReview
+    ? DesignTokens.c4.node.review
+    : status === "in_sync"
     ? DesignTokens.c4.node.sync
     : DesignTokens.c4.node.default
 
+  const externalBorderStyle = isExternal && !selected && !isDrift && !needsReview ? "border-dashed border-zinc-700/90 bg-zinc-900/80" : ""
+
   return (
     <div
-      className={`${DesignTokens.c4.node.base} ${DesignTokens.c4.node.dimensions} ${stateStyle}`}
+      className={`${DesignTokens.c4.node.base} ${DesignTokens.c4.node.dimensions} ${stateStyle} ${externalBorderStyle} h-[144px] flex flex-col justify-between`}
       style={{
-        width: "var(--dev-c4-width, 240px)",
-        boxShadow: isDrift ? "var(--dev-drift-glow, 0 0 15px rgba(244,63,94,0.2))" : undefined,
+        width: "var(--c4-node-width, 280px)",
+        borderRadius: "var(--c4-node-radius, 0.75rem)",
+        boxShadow: isDrift ? "var(--c4-drift-glow, 0 0 15px rgba(244,63,94,0.2))" : undefined,
       }}
     >
-      {/* Invisible anchor handles on all 4 sides for collision-free edge routing */}
-      <Handle
-        type="target"
-        id="top"
-        position={Position.Top}
-        isConnectable={false}
-        className="!opacity-0 !pointer-events-none !w-0 !h-0 !border-none"
-      />
-      <Handle
-        type="source"
-        id="top-source"
-        position={Position.Top}
-        isConnectable={false}
-        className="!opacity-0 !pointer-events-none !w-0 !h-0 !border-none"
-      />
-      <Handle
-        type="source"
-        id="bottom"
-        position={Position.Bottom}
-        isConnectable={false}
-        className="!opacity-0 !pointer-events-none !w-0 !h-0 !border-none"
-      />
-      <Handle
-        type="target"
-        id="bottom-target"
-        position={Position.Bottom}
-        isConnectable={false}
-        className="!opacity-0 !pointer-events-none !w-0 !h-0 !border-none"
-      />
-      <Handle
-        type="target"
-        id="left"
-        position={Position.Left}
-        isConnectable={false}
-        className="!opacity-0 !pointer-events-none !w-0 !h-0 !border-none"
-      />
-      <Handle
-        type="source"
-        id="left-source"
-        position={Position.Left}
-        isConnectable={false}
-        className="!opacity-0 !pointer-events-none !w-0 !h-0 !border-none"
-      />
-      <Handle
-        type="source"
-        id="right"
-        position={Position.Right}
-        isConnectable={false}
-        className="!opacity-0 !pointer-events-none !w-0 !h-0 !border-none"
-      />
-      <Handle
-        type="target"
-        id="right-target"
-        position={Position.Right}
-        isConnectable={false}
-        className="!opacity-0 !pointer-events-none !w-0 !h-0 !border-none"
-      />
+      {/* Невидимые якоря на всех 4 сторонах */}
+      <Handle type="target" id="top" position={Position.Top} isConnectable={false} className="!opacity-0 !pointer-events-none !w-0 !h-0 !border-none" />
+      <Handle type="source" id="top-source" position={Position.Top} isConnectable={false} className="!opacity-0 !pointer-events-none !w-0 !h-0 !border-none" />
+      <Handle type="source" id="bottom" position={Position.Bottom} isConnectable={false} className="!opacity-0 !pointer-events-none !w-0 !h-0 !border-none" />
+      <Handle type="target" id="bottom-target" position={Position.Bottom} isConnectable={false} className="!opacity-0 !pointer-events-none !w-0 !h-0 !border-none" />
+      <Handle type="target" id="left" position={Position.Left} isConnectable={false} className="!opacity-0 !pointer-events-none !w-0 !h-0 !border-none" />
+      <Handle type="source" id="left-source" position={Position.Left} isConnectable={false} className="!opacity-0 !pointer-events-none !w-0 !h-0 !border-none" />
+      <Handle type="source" id="right" position={Position.Right} isConnectable={false} className="!opacity-0 !pointer-events-none !w-0 !h-0 !border-none" />
+      <Handle type="target" id="right-target" position={Position.Right} isConnectable={false} className="!opacity-0 !pointer-events-none !w-0 !h-0 !border-none" />
 
-      {/* Top Meta: Type & Tier */}
+      {/* Верхняя строка: тип + маркер needsReview / owner */}
       <div className={DesignTokens.c4.meta.row}>
         <div className={DesignTokens.c4.meta.typeLabel}>
           {getNodeIcon()}
-          <span>{getTypeLabel()}</span>
+          <span className="truncate">{getTypeLabel()}</span>
         </div>
 
-        {tier !== undefined && (
-          <span className={DesignTokens.c4.meta.tierBadge}>
-            Tier {tier}
-          </span>
-        )}
+        <div className="flex items-center gap-1 shrink-0">
+          {needsReview && (
+            <span
+              title={reviewReasons.length > 0 ? reviewReasons.join("\n") : "Требуется проверка"}
+              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium bg-amber-500/15 text-amber-300 border border-amber-500/40"
+            >
+              <HelpCircle className="h-3 w-3 shrink-0" />
+              <span>Проверить</span>
+            </span>
+          )}
+          {!needsReview && owner && (
+            <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-zinc-800/90 text-zinc-400 border border-zinc-700/70 max-w-[100px] truncate">
+              {owner}
+            </span>
+          )}
+        </div>
       </div>
 
-      {/* Node Title */}
-      <div className={DesignTokens.c4.title.text}>
-        {title}
+      {/* Название узла и технология */}
+      <div className="mb-2.5">
+        <div className="font-semibold text-sm text-zinc-100 leading-snug truncate" title={title}>
+          {title}
+        </div>
+        <div className="font-mono text-[11px] text-zinc-400 truncate mt-0.5" title={technology || entityId}>
+          {technology || entityId}
+        </div>
       </div>
 
-      {/* Status Bar */}
+      {/* Нижний статус-бар: дрейф / актуал / счетчики */}
       <div className={DesignTokens.c4.footer.row}>
         {isDrift ? (
           <div className={DesignTokens.c4.footer.drift}>
             <AlertTriangle className={DesignTokens.c4.footer.icon} />
-            <span>Дрейф обнаружен</span>
+            <span>Дрейф ({driftCount})</span>
           </div>
-        ) : isSync ? (
+        ) : (
           <div className={DesignTokens.c4.footer.sync}>
             <CheckCircle2 className={DesignTokens.c4.footer.icon} />
             <span>В актуале</span>
           </div>
-        ) : (
-          <span className={DesignTokens.c4.footer.infra}>{nodeData.description || "Инфраструктура"}</span>
         )}
 
         <span className={DesignTokens.c4.footer.counter}>
-          {nodeData.incomingCount !== undefined && nodeData.outgoingCount !== undefined
-            ? `↓${nodeData.incomingCount} ↑${nodeData.outgoingCount}`
+          {incomingCount !== undefined && outgoingCount !== undefined
+            ? `↓${incomingCount} ↑${outgoingCount}`
             : ""}
         </span>
       </div>

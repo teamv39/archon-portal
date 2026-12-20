@@ -1,20 +1,12 @@
 import { useAuth } from "@/hooks/useAuth"
-import { Search, LogOut, User } from "lucide-react"
-import { Input } from "@/components/ui/input"
+import { LogOut, User } from "lucide-react"
 import { Button } from "@/components/ui/button"
 
 export function Header() {
     const { user, logout } = useAuth()
 
     return (
-        <header className="h-14 border-b border-border bg-card/50 backdrop-blur px-6 flex items-center justify-between">
-            <div className="relative w-80">
-                <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                <Input
-                    placeholder="Поиск по сервисам..."
-                    className="pl-9 h-9 bg-background/50"
-                />
-            </div>
+        <header className="h-14 border-b border-border bg-card/50 backdrop-blur px-6 flex items-center justify-end">
             <div className="flex items-center gap-4">
                 {user && (
                     <div className="flex items-center gap-3">

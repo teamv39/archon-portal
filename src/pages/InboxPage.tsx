@@ -228,7 +228,7 @@ export function InboxPage() {
               }`}
             >
               <AlertOctagon className="h-3 w-3" />
-              <span>В работе:</span>
+              <span>Подтверждено:</span>
               <span className="font-semibold">{stats.confirmedCount}</span>
             </button>
 
@@ -346,7 +346,7 @@ export function InboxPage() {
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
                         <span className="font-mono text-xs font-semibold text-zinc-200">
-                          {finding.id.slice(0, 8)}
+                          {finding.id}
                         </span>
                         <span className="font-mono text-[13px] text-indigo-400 bg-indigo-500/10 px-2 py-0.5 rounded border border-indigo-500/20">
                           {finding.serviceId}

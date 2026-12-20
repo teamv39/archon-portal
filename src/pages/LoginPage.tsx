@@ -15,7 +15,7 @@ export function LoginPage() {
 
   // Исходный маршрут для возврата после логина
   const fromLocation = (location.state as { from?: Location })?.from
-  const returnPath = fromLocation?.pathname ? `${fromLocation.pathname}${fromLocation.search || ""}` : "/services"
+  const returnPath = fromLocation?.pathname ? `${fromLocation.pathname}${fromLocation.search || ""}` : "/"
 
   // Если уже авторизован — редирект на целевой экран
   React.useEffect(() => {
@@ -28,7 +28,7 @@ export function LoginPage() {
     e.preventDefault()
     if (!username.trim() || !password.trim()) {
       setHasError(true)
-      setErrorMessage("Неверный email или пароль")
+      setErrorMessage("Неверный логин или пароль")
       return
     }
 
@@ -42,7 +42,7 @@ export function LoginPage() {
     } catch {
       // Согласно макету Error.svg выводим единый текст ошибки
       setHasError(true)
-      setErrorMessage("Неверный email или пароль")
+      setErrorMessage("Неверный логин или пароль")
     } finally {
       setIsSubmitting(false)
     }
@@ -77,14 +77,14 @@ export function LoginPage() {
           Вход в Archon
         </h1>
         <p className="text-xs text-zinc-400 mt-1 mb-6">
-          Войдите, чтобы продолжить
+          Контроль архитектурного дрейфа между кодом и документацией
         </p>
 
         <form onSubmit={handleSubmit} className="space-y-4">
-          {/* Поле Email */}
+          {/* Поле Email или логин */}
           <div>
             <label className="block text-xs font-medium text-zinc-300 mb-1.5">
-              Email
+              Email или логин
             </label>
             <input
               type="text"
@@ -96,7 +96,7 @@ export function LoginPage() {
                   setErrorMessage(null)
                 }
               }}
-              placeholder="name@company.com"
+              placeholder="admin или name@company.com"
               autoComplete="username"
               className="w-full h-9 px-3 rounded-[6px] bg-[#09090B] text-xs text-zinc-100 placeholder:text-zinc-600 border border-[#27272A] focus:border-zinc-500 transition-colors outline-none"
             />

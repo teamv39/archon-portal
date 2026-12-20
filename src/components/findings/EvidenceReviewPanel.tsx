@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom"
 import type { Finding } from "@/types/findings"
 import { FindingSeverityBadge } from "./FindingSeverityBadge"
 import { FindingStatusBadge } from "./FindingStatusBadge"
@@ -12,6 +13,7 @@ import {
   Maximize2,
   X,
   Clock,
+  ExternalLink,
 } from "lucide-react"
 
 interface EvidenceReviewPanelProps {
@@ -44,11 +46,16 @@ export function EvidenceReviewPanel({
         <div className="space-y-1.5">
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-mono text-xs font-semibold text-zinc-300 bg-zinc-800 px-2 py-0.5 rounded border border-zinc-700">
-              {finding.id.slice(0, 8)}
+              {finding.id}
             </span>
-            <span className="font-mono text-xs text-indigo-400 bg-indigo-500/10 px-2 py-0.5 rounded border border-indigo-500/20">
-              {finding.serviceId}
-            </span>
+            <Link
+              to={`/services/${encodeURIComponent(finding.serviceId)}`}
+              title="Открыть паспорт сервиса"
+              className="inline-flex items-center gap-1 font-mono text-xs text-indigo-400 bg-indigo-500/10 px-2 py-0.5 rounded border border-indigo-500/20 hover:bg-indigo-500/20 hover:text-indigo-300 transition-colors"
+            >
+              <span>{finding.serviceId}</span>
+              <ExternalLink className="h-3 w-3 opacity-80" />
+            </Link>
             <FindingSeverityBadge severity={finding.severity} />
             <FindingStatusBadge status={finding.status} />
           </div>

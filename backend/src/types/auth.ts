@@ -13,6 +13,13 @@ export interface AuthUser {
     role: string
 }
 
+export interface SessionData {
+    user: AuthUser
+    oauthTokens?: Partial<Record<'github' | 'gitlab', string>>
+}
+
+export type OAuthProvider = 'github' | 'gitlab'
+
 declare module 'fastify' {
     interface FastifyRequest {
         user?: AuthUser

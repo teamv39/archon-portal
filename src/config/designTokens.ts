@@ -126,12 +126,22 @@ export class DesignTokens {
   static readonly c4 = {
     // Внешние габариты и контейнер узла
     node: {
-      dimensions: "min-w-[220px] max-w-[260px]",
+      dimensions: "min-w-[260px] max-w-[300px]",
       base: "relative rounded-xl border bg-zinc-900 p-3.5 shadow-lg select-none cursor-pointer will-change-transform transition-[border-color,box-shadow] duration-150",
       selected: "ring-2 ring-indigo-500 border-indigo-400 shadow-[0_0_20px_rgba(99,102,241,0.35)]",
       drift: "border-rose-500/70 shadow-[0_0_15px_rgba(244,63,94,0.2)] hover:border-rose-400",
+      review: "border-amber-500/75 shadow-[0_0_14px_rgba(245,158,11,0.18)] hover:border-amber-400",
       sync: "border-zinc-800 hover:border-emerald-500/50 hover:shadow-[0_0_12px_rgba(16,185,129,0.15)]",
       default: "border-zinc-800 hover:border-zinc-700",
+    },
+
+    // Рамка продукта на уровне container (type="system", expanded=true)
+    systemFrame: {
+      base: "rounded-2xl border-2 border-dashed bg-zinc-900/35 backdrop-blur-[1px] transition-colors duration-150 cursor-pointer",
+      selected: "border-indigo-400 ring-2 ring-indigo-500/25",
+      drift: "border-rose-500/55 hover:border-rose-400/80",
+      review: "border-amber-500/55 hover:border-amber-400/80",
+      default: "border-indigo-500/40 hover:border-indigo-400/70",
     },
 
     // Верхняя мета-информация (тип узла + тир)
@@ -168,9 +178,11 @@ export class DesignTokens {
     // Цветовая схема для мини-карты
     minimapColors: {
       drift: "#f43f5e",
+      review: "#f59e0b",
       sync: "#10b981",
       database: "#38bdf8",
       queue: "#f59e0b",
+      system: "#818cf8",
       service: "#6366f1",
     },
 
